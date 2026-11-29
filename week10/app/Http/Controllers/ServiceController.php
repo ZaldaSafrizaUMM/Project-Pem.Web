@@ -1,0 +1,260 @@
+<?php
+/*
+ * =========================================================================
+ * IMPLEMENTASI WEEK 10 (SPRINT 08) - CONTROLLER & ROUTING ARCHITECTURE (SHIFT)
+ * // WEEK 10 - TASK 01: Move CRUD into Controller & Routing
+ * Memindahkan seluruh logika bisnis CRUD Layanan SHIFT dari routes/web.php
+ * ke dalam ServiceController menggunakan Eloquent Model Service.
+ * Alur Arsitektur MVC: User -> Route -> ServiceController -> Model Service -> Database -> View
+ * =========================================================================
+ */
+
+namespace App\Http\Controllers;
+
+use App\Models\Service;
+use App\Support\ShiftPlatformData;
+use Database\Seeders\ServiceSeeder;
+use Illuminate\Http\Request;
+
+class ServiceController extends Controller
+{
+    /**
+     * Memastikan hanya Administrator yang sudah login yang dapat mengakses
+     * aksi CRUD layanan di Panel Admin Command Center.
+     */
+    private function ensureAdminAuthenticated()
+    {
+        if (!session('shift_admin_logged_in')) {
+            return redirect('/login')
+                ->with('error', 'Silakan Sign In menggunakan akun Administrator untuk mengakses Command Center.');
+        }
+
+        return null;
+    }
+
+    /**
+     * Menampilkan halaman depan pelanggan ('/') dengan katalog layanan dinamis
+     * yang diambil dari database melalui Eloquent Model Service.
+     */
+    public function customerHome(Request $request)
+    {
+        $shift = new ShiftPlatformData();
+
+        $selectedCategory = strtolower(trim((string) $request->query('category', 'all')));
+        if (!in_array($selectedCategory, ['all', 'moving', 'cleaning'])) {
+            $selectedCategory = 'all';
+        }
+
+        // WEEK 10 - TASK 01: Mengambil katalog layanan dari database via Eloquent Model Service
+        $services = ($selectedCategory === 'all')
+            ? Service::all()
+            : Service::where('kategori', $selectedCategory)->get();
+
+        return view('shift', [
+            'shift'             => $shift,
+            'profile'           => $shift->getProfile(),
+            'services'          => $services,
+            'fleetSpecs'        => $shift->getFleetSpecs(),
+            'trustBadges'       => $shift->getTrustBadges(),
+            'whyChooseFeatures' => $shift->getWhyChooseFeatures(),
+            'selectedCategory'  => $selectedCategory,
+            'totalServices'     => $services->count(),
+            'countAll'          => Service::count(),
+            'countMoving'       => Service::where('kategori', 'moving')->count(),
+            'countCleaning'     => Service::where('kategori', 'cleaning')->count(),
+        ]);
+    }
+
+    // =========================================================================
+    // WEEK 10 - TASK 01: index() — READ (Menampilkan daftar layanan di Panel Admin)
+    // =========================================================================
+    public function index(Request $request)
+    {
+        if ($redirect = $this->ensureAdminAuthenticated()) {
+            return $redirect;
+        }
+
+        $shift = new ShiftPlatformData();
+        $selectedCategory = strtolower(trim((string) $request->query('category', 'all')));
+        if (!in_array($selectedCategory, ['all', 'moving', 'cleaning'])) {
+            $selectedCategory = 'all';
+        }
+
+        $services = ($selectedCategory === 'all')
+            ? Service::all()
+            : Service::where('kategori', $selectedCategory)->get();
+
+        $editingService = null;
+        if ($request->filled('edit')) {
+            $editingService = Service::find((int) $request->query('edit'));
+        }
+
+        return view('admin.services', [
+            'shift'            => $shift,
+            'services'         => $services,
+            'selectedCategory' => $selectedCategory,
+            'totalServices'    => $services->count(),
+            'countAll'         => Service::count(),
+            'countMoving'      => Service::where('kategori', 'moving')->count(),
+            'countCleaning'    => Service::where('kategori', 'cleaning')->count(),
+            'editingService'   => $editingService,
+        ]);
+    }
+
+    // =========================================================================
+    // WEEK 10 - TASK 01: create() — FORM (Menampilkan form tambah layanan baru)
+    // =========================================================================
+    public function create(Request $request)
+    {
+        if ($redirect = $this->ensureAdminAuthenticated()) {
+            return $redirect;
+        }
+
+        $shift = new ShiftPlatformData();
+        $services = Service::all();
+
+        return view('admin.services', [
+            'shift'            => $shift,
+            'services'         => $services,
+            'selectedCategory' => 'all',
+            'totalServices'    => $services->count(),
+            'countAll'         => $services->count(),
+            'countMoving'      => Service::where('kategori', 'moving')->count(),
+            'countCleaning'    => Service::where('kategori', 'cleaning')->count(),
+            'editingService'   => null,
+        ]);
+    }
+
+    // =========================================================================
+    // WEEK 10 - TASK 01: store(Request $request) — CREATE (Menyimpan layanan baru)
+    // =========================================================================
+    public function store(Request $request)
+    {
+        if ($redirect = $this->ensureAdminAuthenticated()) {
+            return $redirect;
+        }
+
+        $validated = $request->validate([
+            'nama'      => 'required|string|max:255',
+            'deskripsi' => 'required|string',
+            'kategori'  => 'nullable|string|in:moving,cleaning',
+            'harga'     => 'nullable|numeric|min:0',
+            'ikon'      => 'nullable|string|max:60',
+            'badge'     => 'nullable|string|max:60',
+        ]);
+
+        $kategori     = $validated['kategori'] ?? 'moving';
+        $defaultLabel = ($kategori === 'cleaning') ? 'Deep Cleaning & Sanitasi' : 'Pindahan & Logistik';
+        $defaultIcon  = ($kategori === 'cleaning') ? 'cleaning_services' : 'local_shipping';
+        $defaultBadge = ($kategori === 'cleaning') ? 'Steril UV-C & Eco-Clean' : 'Armada Siap 24/7';
+
+        $service = Service::create([
+            'nama'           => $validated['nama'],
+            'deskripsi'      => $validated['deskripsi'],
+            'kategori'       => $kategori,
+            'kategori_label' => $defaultLabel,
+            'harga'          => isset($validated['harga']) && $validated['harga'] !== '' ? (int) $validated['harga'] : 50000,
+            'ikon'           => !empty($validated['ikon']) ? $validated['ikon'] : $defaultIcon,
+            'badge'          => !empty($validated['badge']) ? $validated['badge'] : $defaultBadge,
+        ]);
+
+        return redirect()->route('admin.services.index')
+            ->with('success', "Layanan baru \"{$service->nama}\" berhasil disimpan dan langsung aktif di katalog pelanggan.");
+    }
+
+    // =========================================================================
+    // WEEK 10 - TASK 01: edit($id) — FORM EDIT (Menampilkan form edit layanan)
+    // =========================================================================
+    public function edit($id)
+    {
+        if ($redirect = $this->ensureAdminAuthenticated()) {
+            return $redirect;
+        }
+
+        $editingService = Service::findOrFail((int) $id);
+        $shift = new ShiftPlatformData();
+        $services = Service::all();
+
+        return view('admin.services', [
+            'shift'            => $shift,
+            'services'         => $services,
+            'selectedCategory' => 'all',
+            'totalServices'    => $services->count(),
+            'countAll'         => $services->count(),
+            'countMoving'      => Service::where('kategori', 'moving')->count(),
+            'countCleaning'    => Service::where('kategori', 'cleaning')->count(),
+            'editingService'   => $editingService,
+        ]);
+    }
+
+    // =========================================================================
+    // WEEK 10 - TASK 01: update(Request $request, $id) — UPDATE (Memperbarui layanan)
+    // =========================================================================
+    public function update(Request $request, $id)
+    {
+        if ($redirect = $this->ensureAdminAuthenticated()) {
+            return $redirect;
+        }
+
+        $service = Service::findOrFail((int) $id);
+
+        $validated = $request->validate([
+            'nama'      => 'required|string|max:255',
+            'deskripsi' => 'required|string',
+            'kategori'  => 'nullable|string|in:moving,cleaning',
+            'harga'     => 'nullable|numeric|min:0',
+            'ikon'      => 'nullable|string|max:60',
+            'badge'     => 'nullable|string|max:60',
+        ]);
+
+        $kategori     = $validated['kategori'] ?? $service->kategori ?? 'moving';
+        $defaultLabel = ($kategori === 'cleaning') ? 'Deep Cleaning & Sanitasi' : 'Pindahan & Logistik';
+        $defaultIcon  = ($kategori === 'cleaning') ? 'cleaning_services' : 'local_shipping';
+        $defaultBadge = ($kategori === 'cleaning') ? 'Steril UV-C & Eco-Clean' : 'Armada Siap 24/7';
+
+        $service->update([
+            'nama'           => $validated['nama'],
+            'deskripsi'      => $validated['deskripsi'],
+            'kategori'       => $kategori,
+            'kategori_label' => $defaultLabel,
+            'harga'          => isset($validated['harga']) && $validated['harga'] !== '' ? (int) $validated['harga'] : (int) $service->harga,
+            'ikon'           => !empty($validated['ikon']) ? $validated['ikon'] : $defaultIcon,
+            'badge'          => !empty($validated['badge']) ? $validated['badge'] : $defaultBadge,
+        ]);
+
+        return redirect()->route('admin.services.index')
+            ->with('success', "Perubahan layanan \"{$service->nama}\" berhasil disimpan.");
+    }
+
+    // =========================================================================
+    // WEEK 10 - TASK 01: destroy($id) — DELETE (Menghapus layanan dari database)
+    // =========================================================================
+    public function destroy($id)
+    {
+        if ($redirect = $this->ensureAdminAuthenticated()) {
+            return $redirect;
+        }
+
+        $service = Service::findOrFail((int) $id);
+        $nama    = $service->nama;
+        $service->delete();
+
+        return redirect()->route('admin.services.index')
+            ->with('success', "Layanan \"{$nama}\" telah berhasil dihapus dari katalog.");
+    }
+
+    /**
+     * Memulihkan daftar layanan standar SHIFT melalui ServiceSeeder.
+     */
+    public function seedDefaults()
+    {
+        if ($redirect = $this->ensureAdminAuthenticated()) {
+            return $redirect;
+        }
+
+        (new ServiceSeeder())->run();
+
+        return redirect()->route('admin.services.index')
+            ->with('success', 'Daftar layanan standar SHIFT berhasil dipulihkan.');
+    }
+}
