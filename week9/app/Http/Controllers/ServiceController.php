@@ -1,225 +1,211 @@
 <?php
+/*
+ * =========================================================================
+ * IMPLEMENTASI WEEK 9 - LARAVEL CRUD CONTROLLER (SHIFT PLATFORM)
+ * - Week 9 Task 02: Eloquent ORM Operations (Service::all, find, create)
+ * - Week 9 Task 03: Full CRUD Integration (Create, Read, Update, Delete)
+ * =========================================================================
+ */
 
 namespace App\Http\Controllers;
 
-// WEEK 9 - TASK 03: Import Eloquent Model Service dan helper platform SHIFT
 use App\Models\Service;
 use App\Support\ShiftPlatformData;
+use Database\Seeders\ServiceSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/**
- * =========================================================================
- * // WEEK 9 - TASK 03: BUILD CRUD MANAJEMEN LAYANAN SHIFT (ServiceController)
- * Mengelola alur Create, Read, Update, Delete (CRUD) data layanan SHIFT
- * secara penuh melalui Eloquent Model Service dan database.
- * =========================================================================
- */
+// =========================================================================
+// WEEK 9 - TASK 03: ServiceController (Full CRUD Eloquent Controller)
+// Mengelola seluruh siklus Create, Read, Update, dan Delete data layanan SHIFT
+// dari tabel 'services' di database dan meneruskannya ke Blade View.
+// =========================================================================
 class ServiceController extends Controller
 {
     /**
-     * // WEEK 9 - TASK 03: Menampilkan halaman utama SHIFT dengan data layanan 100% dari database
-     */
-    public function home(Request $request): View
-    {
-        $shift = new ShiftPlatformData();
-
-        $category = strtolower(trim((string) $request->query('category', 'all')));
-        if (!in_array($category, ['all', 'moving', 'cleaning'], true)) {
-            $category = 'all';
-        }
-
-        // WEEK 9 - TASK 03: Mengambil seluruh data layanan dari database via Eloquent Model Service
-        $servicesQuery = Service::query()->orderBy('id', 'asc');
-        if ($category !== 'all') {
-            $servicesQuery->where('kategori', $category);
-        }
-        $services = $servicesQuery->get();
-
-        // WEEK 9 - TASK 03: Hitung jumlah layanan tiap kategori secara dinamis dari database
-        $categoryCounts = [
-            'all'      => Service::count(),
-            'moving'   => Service::where('kategori', 'moving')->count(),
-            'cleaning' => Service::where('kategori', 'cleaning')->count(),
-        ];
-
-        $profile = $shift->getProfile();
-        $profile['total_services'] = $categoryCounts['all'];
-
-        return view('shift', [
-            'shift'             => $shift,
-            'profile'           => $profile,
-            'services'          => $services,
-            'categoryCounts'    => $categoryCounts,
-            'fleetSpecs'        => $shift->getFleetSpecs(),
-            'trustBadges'       => $shift->getTrustBadges(),
-            'whyChooseFeatures' => $shift->getWhyChooseFeatures(),
-            'selectedCategory'  => $category,
-            'totalServices'     => $services->count(),
-        ]);
-    }
-
-    /**
-     * // WEEK 9 - TASK 03: READ - Menampilkan daftar seluruh layanan SHIFT dari database
+     * READ: Menampilkan halaman utama SHIFT dengan 100% daftar layanan dari database.
+     *
+     * // WEEK 9 - TASK 02 & TASK 03 (READ)
      */
     public function index(Request $request): View
     {
         $shift = new ShiftPlatformData();
-        $search = trim((string) $request->query('q', ''));
-        $category = strtolower(trim((string) $request->query('category', 'all')));
-        if (!in_array($category, ['all', 'moving', 'cleaning'], true)) {
-            $category = 'all';
+
+        // Filter kategori ('all', 'moving', 'cleaning')
+        $selectedCategory = strtolower(trim((string) $request->query('category', 'all')));
+        if (!in_array($selectedCategory, ['all', 'moving', 'cleaning'])) {
+            $selectedCategory = 'all';
         }
 
-        // WEEK 9 - TASK 03: Query Eloquent Model Service dengan dukungan filter kategori & pencarian
-        $services = Service::query()
-            ->when($category !== 'all', fn ($query) => $query->where('kategori', $category))
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($sub) use ($search) {
-                    $sub->where('nama', 'like', "%{$search}%")
-                        ->orWhere('deskripsi', 'like', "%{$search}%")
-                        ->orWhere('kategori_label', 'like', "%{$search}%")
-                        ->orWhere('badge', 'like', "%{$search}%");
-                });
-            })
-            ->orderBy('id', 'desc')
-            ->get();
+        // Kata kunci pencarian opsional
+        $searchQuery = trim((string) $request->query('search', ''));
 
-        // WEEK 9 - TASK 03: Statistik ringkasan layanan langsung dari database
-        $stats = [
-            'total'    => Service::count(),
-            'moving'   => Service::where('kategori', 'moving')->count(),
-            'cleaning' => Service::where('kategori', 'cleaning')->count(),
-        ];
+        // WEEK 9 - TASK 02 & TASK 03: Query data layanan dari database menggunakan Eloquent Model Service
+        $query = Service::query();
 
-        return view('services.index', [
-            'shift'            => $shift,
-            'services'         => $services,
-            'stats'            => $stats,
-            'selectedCategory' => $category,
-            'search'           => $search,
+        if ($selectedCategory !== 'all') {
+            $query->where('kategori', $selectedCategory);
+        }
+
+        if ($searchQuery !== '') {
+            $query->where(function ($q) use ($searchQuery) {
+                $q->where('nama', 'like', "%{$searchQuery}%")
+                  ->orWhere('deskripsi', 'like', "%{$searchQuery}%")
+                  ->orWhere('kategori_label', 'like', "%{$searchQuery}%");
+            });
+        }
+
+        $services = $query->orderBy('id', 'asc')->get();
+
+        // Hitung statistik jumlah layanan langsung dari database
+        $countAll      = Service::count();
+        $countMoving   = Service::where('kategori', 'moving')->count();
+        $countCleaning = Service::where('kategori', 'cleaning')->count();
+
+        // Cek apakah pengguna sedang memilih layanan untuk di-edit (?edit=ID)
+        $editingService = null;
+        if ($request->filled('edit')) {
+            // WEEK 9 - TASK 02: Penggunaan Service::find()
+            $editingService = Service::find((int) $request->query('edit'));
+        }
+
+        return view('shift', [
+            'shift'             => $shift,
+            'profile'           => $shift->getProfile(),
+            'services'          => $services,
+            'fleetSpecs'        => $shift->getFleetSpecs(),
+            'trustBadges'       => $shift->getTrustBadges(),
+            'whyChooseFeatures' => $shift->getWhyChooseFeatures(),
+            'selectedCategory'  => $selectedCategory,
+            'searchQuery'       => $searchQuery,
+            'totalServices'     => $services->count(),
+            'countAll'          => $countAll,
+            'countMoving'       => $countMoving,
+            'countCleaning'     => $countCleaning,
+            'editingService'    => $editingService,
         ]);
     }
 
     /**
-     * // WEEK 9 - TASK 03: CREATE (Form) - Menampilkan form Tambah Layanan SHIFT
-     */
-    public function create(): View
-    {
-        return view('services.create', [
-            'shift' => new ShiftPlatformData(),
-            'icons' => Service::availableIcons(),
-        ]);
-    }
-
-    /**
-     * // WEEK 9 - TASK 03: CREATE (Store) - Menyimpan data layanan baru ke database via Service::create()
+     * CREATE: Menyimpan layanan baru ke tabel 'services' di database.
+     *
+     * // WEEK 9 - TASK 02 & TASK 03 (CREATE)
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $this->validateServiceData($request);
-
-        // WEEK 9 - TASK 03: Simpan layanan baru ke tabel 'services'
-        $service = Service::create($validated);
-
-        return redirect()
-            ->route('services.index')
-            ->with('success', "Layanan \"{$service->nama}\" berhasil ditambahkan ke database.");
-    }
-
-    /**
-     * // WEEK 9 - TASK 03: Redirect detail route ke halaman Edit Layanan
-     */
-    public function show(Service $service): RedirectResponse
-    {
-        return redirect()->route('services.edit', $service);
-    }
-
-    /**
-     * // WEEK 9 - TASK 03: UPDATE (Form) - Menampilkan form Edit Layanan untuk data tertentu
-     */
-    public function edit(Service $service): View
-    {
-        return view('services.edit', [
-            'shift'   => new ShiftPlatformData(),
-            'service' => $service,
-            'icons'   => Service::availableIcons(),
+        $validated = $request->validate([
+            'nama'           => 'required|string|max:255',
+            'deskripsi'      => 'required|string',
+            'kategori'       => 'nullable|string|in:moving,cleaning',
+            'kategori_label' => 'nullable|string|max:100',
+            'harga'          => 'nullable|numeric|min:0',
+            'ikon'           => 'nullable|string|max:60',
+            'badge'          => 'nullable|string|max:60',
         ]);
-    }
 
-    /**
-     * // WEEK 9 - TASK 03: UPDATE (Action) - Memperbarui data layanan yang ada di database
-     */
-    public function update(Request $request, Service $service): RedirectResponse
-    {
-        $validated = $this->validateServiceData($request);
+        $kategori = $validated['kategori'] ?? 'moving';
+        $defaultLabel = ($kategori === 'cleaning') ? 'Deep Cleaning & Sanitasi' : 'Pindahan & Logistik';
+        $defaultIcon  = ($kategori === 'cleaning') ? 'cleaning_services' : 'local_shipping';
+        $defaultBadge = ($kategori === 'cleaning') ? 'Steril UV-C & Eco-Clean' : 'Armada Siap 24/7';
 
-        // WEEK 9 - TASK 03: Update record layanan melalui Eloquent Model Service
-        $service->update($validated);
+        // WEEK 9 - TASK 02 & TASK 03: Menyimpan record baru menggunakan Service::create()
+        $service = Service::create([
+            'nama'           => $validated['nama'],
+            'deskripsi'      => $validated['deskripsi'],
+            'kategori'       => $kategori,
+            'kategori_label' => !empty($validated['kategori_label']) ? $validated['kategori_label'] : $defaultLabel,
+            'harga'          => isset($validated['harga']) && $validated['harga'] !== '' ? (int) $validated['harga'] : 50000,
+            'ikon'           => !empty($validated['ikon']) ? $validated['ikon'] : $defaultIcon,
+            'badge'          => !empty($validated['badge']) ? $validated['badge'] : $defaultBadge,
+        ]);
 
         return redirect()
-            ->route('services.index')
-            ->with('success', "Layanan \"{$service->nama}\" berhasil diperbarui di database.");
+            ->route('shift.home')
+            ->with('success', "Layanan baru \"{$service->nama}\" (ID #{$service->id}) berhasil ditambahkan ke database!");
     }
 
     /**
-     * // WEEK 9 - TASK 03: DELETE - Menghapus data layanan dari database
+     * EDIT: Menampilkan halaman utama SHIFT dengan form Edit terisi data layanan berdasarkan ID.
+     *
+     * // WEEK 9 - TASK 02 & TASK 03 (EDIT / READ BY ID)
      */
-    public function destroy(Service $service): RedirectResponse
+    public function edit(int $id): RedirectResponse
     {
-        $serviceName = $service->nama;
+        $service = Service::findOrFail($id);
 
-        // WEEK 9 - TASK 03: Hapus record layanan melalui Eloquent Model Service
+        return redirect()->to(route('shift.home', ['edit' => $service->id]) . '#crud-form-section');
+    }
+
+    /**
+     * UPDATE: Memperbarui data layanan yang sudah ada di database berdasarkan ID.
+     *
+     * // WEEK 9 - TASK 03 (UPDATE)
+     */
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        // WEEK 9 - TASK 02: Mencari layanan berdasarkan ID dengan Service::findOrFail()
+        $service = Service::findOrFail($id);
+
+        $validated = $request->validate([
+            'nama'           => 'required|string|max:255',
+            'deskripsi'      => 'required|string',
+            'kategori'       => 'nullable|string|in:moving,cleaning',
+            'kategori_label' => 'nullable|string|max:100',
+            'harga'          => 'nullable|numeric|min:0',
+            'ikon'           => 'nullable|string|max:60',
+            'badge'          => 'nullable|string|max:60',
+        ]);
+
+        $kategori = $validated['kategori'] ?? $service->kategori ?? 'moving';
+        $defaultLabel = ($kategori === 'cleaning') ? 'Deep Cleaning & Sanitasi' : 'Pindahan & Logistik';
+        $defaultIcon  = ($kategori === 'cleaning') ? 'cleaning_services' : 'local_shipping';
+        $defaultBadge = ($kategori === 'cleaning') ? 'Steril UV-C & Eco-Clean' : 'Armada Siap 24/7';
+
+        // WEEK 9 - TASK 03: Update data layanan ke database
+        $service->update([
+            'nama'           => $validated['nama'],
+            'deskripsi'      => $validated['deskripsi'],
+            'kategori'       => $kategori,
+            'kategori_label' => !empty($validated['kategori_label']) ? $validated['kategori_label'] : $defaultLabel,
+            'harga'          => isset($validated['harga']) && $validated['harga'] !== '' ? (int) $validated['harga'] : (int) $service->harga,
+            'ikon'           => !empty($validated['ikon']) ? $validated['ikon'] : $defaultIcon,
+            'badge'          => !empty($validated['badge']) ? $validated['badge'] : $defaultBadge,
+        ]);
+
+        return redirect()
+            ->route('shift.home')
+            ->with('success', "Perubahan layanan \"{$service->nama}\" (ID #{$service->id}) berhasil disimpan ke database!");
+    }
+
+    /**
+     * DELETE: Menghapus data layanan dari tabel 'services' di database berdasarkan ID.
+     *
+     * // WEEK 9 - TASK 03 (DELETE)
+     */
+    public function destroy(int $id): RedirectResponse
+    {
+        $service = Service::findOrFail($id);
+        $nama = $service->nama;
+        $deletedId = $service->id;
+
+        // WEEK 9 - TASK 03: Hapus record dari database
         $service->delete();
 
         return redirect()
-            ->route('services.index')
-            ->with('success', "Layanan \"{$serviceName}\" berhasil dihapus dari database.");
+            ->route('shift.home')
+            ->with('success', "Layanan \"{$nama}\" (ID #{$deletedId}) telah dihapus dari database!");
     }
 
     /**
-     * // WEEK 9 - TASK 03: Validasi & normalisasi input form Create/Update Layanan SHIFT
+     * SEED / RESTORE: Memulihkan 6 data layanan default SHIFT ke database.
      */
-    private function validateServiceData(Request $request): array
+    public function seedDefaults(): RedirectResponse
     {
-        $validated = $request->validate([
-            'nama'           => ['required', 'string', 'max:255'],
-            'deskripsi'      => ['required', 'string', 'min:10'],
-            'kategori'       => ['required', 'in:moving,cleaning'],
-            'kategori_label' => ['nullable', 'string', 'max:100'],
-            'harga'          => ['required', 'integer', 'min:0'],
-            'ikon'           => ['nullable', 'string', 'max:64'],
-            'badge'          => ['nullable', 'string', 'max:64'],
-            'fitur'          => ['nullable', 'string'],
-        ], [
-            'nama.required'      => 'Nama layanan wajib diisi.',
-            'nama.max'           => 'Nama layanan maksimal 255 karakter.',
-            'deskripsi.required' => 'Deskripsi layanan wajib diisi.',
-            'deskripsi.min'      => 'Deskripsi layanan minimal 10 karakter agar informatif.',
-            'kategori.required'  => 'Kategori layanan wajib dipilih.',
-            'kategori.in'        => 'Kategori layanan harus berupa Pindahan (moving) atau Deep Cleaning (cleaning).',
-            'harga.required'     => 'Tarif dasar layanan wajib diisi.',
-            'harga.integer'      => 'Tarif dasar harus berupa angka bulat (Rupiah).',
-            'harga.min'          => 'Tarif dasar tidak boleh bernilai negatif.',
-        ]);
+        (new ServiceSeeder())->run();
 
-        $isCleaning = $validated['kategori'] === 'cleaning';
-
-        $validated['kategori_label'] = trim((string) ($validated['kategori_label'] ?? '')) !== ''
-            ? trim((string) $validated['kategori_label'])
-            : ($isCleaning ? 'Deep Cleaning & Sanitasi' : 'Pindahan & Logistik');
-
-        $validated['ikon'] = trim((string) ($validated['ikon'] ?? '')) !== ''
-            ? trim((string) $validated['ikon'])
-            : ($isCleaning ? 'cleaning_services' : 'local_shipping');
-
-        $validated['badge'] = trim((string) ($validated['badge'] ?? '')) !== ''
-            ? trim((string) $validated['badge'])
-            : ($isCleaning ? 'Higienis & Terjamin' : 'Armada Siap 24/7');
-
-        $validated['fitur'] = trim((string) ($validated['fitur'] ?? '')) ?: null;
-
-        return $validated;
+        return redirect()
+            ->route('shift.home')
+            ->with('success', '6 Layanan standar SHIFT berhasil disinkronkan / dipulihkan ke database!');
     }
 }

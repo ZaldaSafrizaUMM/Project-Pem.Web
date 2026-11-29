@@ -1,21 +1,31 @@
 <?php
+/*
+ * =========================================================================
+ * IMPLEMENTASI WEEK 9 - DATABASE SEEDER LAYANAN SHIFT
+ * - Week 9 Task 02: Seed initial SHIFT services via Eloquent Model Service
+ * =========================================================================
+ */
 
 namespace Database\Seeders;
 
-// WEEK 9 - TASK 03: Seeder data awal layanan SHIFT ke tabel 'services'
 use App\Models\Service;
 use Illuminate\Database\Seeder;
 
+// =========================================================================
+// WEEK 9 - TASK 02: Seeder Data Awal Layanan SHIFT
+// Mengisi tabel 'services' menggunakan Eloquent Model Service::create()
+// agar katalog layanan SHIFT langsung tampil dari database saat aplikasi dibuka.
+// =========================================================================
 class ServiceSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
-     * // WEEK 9 - TASK 03: Mengisi data layanan SHIFT awal ke database jika tabel masih kosong
+     * Daftar data layanan awal SHIFT.
+     *
+     * @return array<int, array<string, mixed>>
      */
-    public function run(): void
+    public static function defaultServices(): array
     {
-        // WEEK 9 - TASK 03: Daftar layanan awal SHIFT (menggantikan hard-code array di aplikasi)
-        $defaultServices = [
+        return [
             [
                 'nama'           => 'Jasa Pindahan Kos & Rumah (Moving & Armada)',
                 'deskripsi'      => 'Layanan pindahan praktis untuk kamar kos, apartemen, kontrakan, hingga rumah keluarga dengan opsi armada motor kargo, pick-up bak/box, hingga truk engkel serta live GPS tracking real-time dan kalkulasi rute presisi.',
@@ -24,7 +34,6 @@ class ServiceSeeder extends Seeder
                 'harga'          => 50000,
                 'ikon'           => 'local_shipping',
                 'badge'          => 'Armada Siap 24/7',
-                'fitur'          => "Armada Pick-Up & Truk Engkel Siap\nLive GPS Tracking Real-Time\nHelper Angkut Profesional Termasuk\nPacking Bubble Wrap Protektif",
             ],
             [
                 'nama'           => 'Jasa Deep Cleaning & Sanitasi Ruangan',
@@ -34,7 +43,6 @@ class ServiceSeeder extends Seeder
                 'harga'          => 85000,
                 'ikon'           => 'cleaning_services',
                 'badge'          => 'Steril UV-C & Eco-Clean',
-                'fitur'          => "Sterilisasi Sinar UV-C Profesional\nHydro-Vacuum Kasur & Sofa Tungau\nDisinfeksi Eco-Friendly SNI\nPembersihan Kerak Bathroom Tuntas",
             ],
             [
                 'nama'           => 'Kru Angkut & Helper Profesional',
@@ -44,7 +52,6 @@ class ServiceSeeder extends Seeder
                 'harga'          => 40000,
                 'ikon'           => 'engineering',
                 'badge'          => 'Kru Terlatih & Terverifikasi',
-                'fitur'          => "Kru Terlatih & Terverifikasi\nAngkut Perabotan Berat Aman\nBongkar-Pasang Furniture Rapi\nSafety Packing Kardus Protektif",
             ],
             [
                 'nama'           => 'Armada Express & Premium (Truk & Box)',
@@ -54,7 +61,6 @@ class ServiceSeeder extends Seeder
                 'harga'          => 250000,
                 'ikon'           => 'airport_shuttle',
                 'badge'          => 'Premium & Terjamin',
-                'fitur'          => "Truk Engkel & Double Siap Jalan\nProteksi Tertutup Bebas Hujan & Debu\nAsuransi Muatan Penuh Included\nJadwal Penjemputan Fleksibel 24 Jam",
             ],
             [
                 'nama'           => 'Paket Pindahan All-Inclusive SHIFT',
@@ -64,7 +70,6 @@ class ServiceSeeder extends Seeder
                 'harga'          => 325000,
                 'ikon'           => 'inventory_2',
                 'badge'          => 'All-Inclusive Bundle',
-                'fitur'          => "Bundling Armada + Kru + Packing\nDeep Cleaning Asal & Tujuan\nMaterial Bubble Wrap & Kardus\nGaransi Kepuasan & Asuransi 100%",
             ],
             [
                 'nama'           => 'Jasa Sanitasi & Pest Control Khusus',
@@ -74,12 +79,19 @@ class ServiceSeeder extends Seeder
                 'harga'          => 125000,
                 'ikon'           => 'pest_control',
                 'badge'          => 'Higienis & Tersertifikasi',
-                'fitur'          => "Pengendalian Hama & Serangga Efektif\nBahan Kimia Food-Grade Aman\nSertifikasi Ramah Lingkungan SNI\nGaransi Bebas Hama Tuntas",
             ],
         ];
+    }
 
-        foreach ($defaultServices as $item) {
-            Service::firstOrCreate(
+    /**
+     * Run the database seeds.
+     *
+     * // WEEK 9 - TASK 02
+     */
+    public function run(): void
+    {
+        foreach (self::defaultServices() as $item) {
+            Service::updateOrCreate(
                 ['nama' => $item['nama']],
                 $item
             );

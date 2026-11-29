@@ -15,7 +15,7 @@ class ShiftPlatformData
     public string $period = "2025 - 2026 (Operasional 24/7)";
     public string $status = "Berjalan";
     public string $tagline = "Solusi Pindahan & Deep Cleaning Terpadu Indonesia";
-    public string $appVersion = "v4.0-Week09 (Laravel Framework)";
+    public string $appVersion = "Layanan Resmi 24/7";
     public string $companyName = "PT Siap Hadir Fleksibel Tuntas";
     public string $coverage = "Jabodetabek, Bandung, Semarang, Surabaya, & D.I. Yogyakarta";
     public string $csHotline = "+62 812-3456-7890";
