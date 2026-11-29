@@ -1,215 +1,43 @@
 @php
-    // Safe fallback initialization so shift.blade.php works both with passed controller data and standalone view('shift')
+    // // WEEK 9 - TASK 03: Mengambil data layanan 100% dari Database via Eloquent Model Service
     $shift = $shift ?? new \App\Support\ShiftPlatformData();
-    $selectedCategory = isset($selectedCategory) ? strtolower(trim((string) $selectedCategory)) : strtolower(trim((string) request()->query('category', 'all')));
-    if (!in_array($selectedCategory, ['all', 'moving', 'cleaning'])) {
+    $selectedCategory = isset($selectedCategory)
+        ? strtolower(trim((string) $selectedCategory))
+        : strtolower(trim((string) request()->query('category', 'all')));
+    if (!in_array($selectedCategory, ['all', 'moving', 'cleaning'], true)) {
         $selectedCategory = 'all';
     }
+
+    if (!isset($services)) {
+        $servicesQuery = \App\Models\Service::query()->orderBy('id', 'asc');
+        if ($selectedCategory !== 'all') {
+            $servicesQuery->where('kategori', $selectedCategory);
+        }
+        $services = $servicesQuery->get();
+    }
+
+    $categoryCounts = $categoryCounts ?? [
+        'all'      => \App\Models\Service::count(),
+        'moving'   => \App\Models\Service::where('kategori', 'moving')->count(),
+        'cleaning' => \App\Models\Service::where('kategori', 'cleaning')->count(),
+    ];
+
     $profile = $profile ?? $shift->getProfile();
-    $services = $services ?? $shift->getServicesByCategory($selectedCategory);
+    $profile['total_services'] = $categoryCounts['all'];
     $fleetSpecs = $fleetSpecs ?? $shift->getFleetSpecs();
     $trustBadges = $trustBadges ?? $shift->getTrustBadges();
     $whyChooseFeatures = $whyChooseFeatures ?? $shift->getWhyChooseFeatures();
-    $totalServices = $totalServices ?? count($services);
+    $totalServices = $totalServices ?? $services->count();
 @endphp
-<!-- ========================================================================= -->
-<!-- WEEK 9 - LARAVEL BLADE TEMPLATE: SHIFT ON-DEMAND PLATFORM UI              -->
-<!-- Adaptasi tampilan dari week7/View/shift-page.php ke Laravel Blade View    -->
-<!-- ========================================================================= -->
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="utf-8"/>
-  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <meta content="web_standard" name="shell-type"/>
-  <title>{{ $shift->name }} &mdash; {{ $shift->tagline }}</title>
-  <meta name="description" content="{{ $shift->tagline }} - Implementasi arsitektur Laravel Blade View terstruktur."/>
+{{-- ========================================================================= --}}
+{{-- // WEEK 9 - TASK 03: BLADE TEMPLATE SHIFT TERINTEGRASI DATABASE ELOQUENT  --}}
+{{-- Seluruh data layanan diambil 100% dinamis melalui Eloquent Model Service  --}}
+{{-- ========================================================================= --}}
+@extends('layouts.shift')
 
-  <!-- Google Fonts: Plus Jakarta Sans (SHIFT Typography) -->
-  <link href="https://fonts.googleapis.com" rel="preconnect"/>
-  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet"/>
-  <!-- Material Symbols Outlined (SHIFT Icon Library) -->
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+@section('title', $shift->name . ' — ' . $shift->tagline)
 
-  <!-- Tailwind CSS CDN + Custom SHIFT Design Token Config -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script id="tailwind-config">
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          colors: {
-            "on-error":                    "#ffffff",
-            "on-tertiary-container":       "#fcfcff",
-            "surface-container-low":       "#f2f3ff",
-            "on-secondary-fixed":          "#231b00",
-            "tertiary-fixed-dim":          "#7bd0ff",
-            "on-primary-fixed-variant":    "#004b73",
-            "surface-dim":                 "#d2d9f4",
-            "surface-container-highest":   "#dae2fd",
-            "background":                  "#faf8ff",
-            "outline-variant":             "#bfc7d2",
-            "surface-tint":                "#006398",
-            "on-tertiary-fixed-variant":   "#004c69",
-            "secondary-fixed-dim":         "#eec200",
-            "surface-container":           "#eaedff",
-            "on-secondary-fixed-variant":  "#574500",
-            "error-container":             "#ffdad6",
-            "secondary":                   "#735c00",
-            "on-tertiary":                 "#ffffff",
-            "on-primary":                  "#ffffff",
-            "inverse-primary":             "#93ccff",
-            "surface-container-high":      "#e2e7ff",
-            "on-secondary":                "#ffffff",
-            "on-surface":                  "#131b2e",
-            "on-secondary-container":      "#6f5900",
-            "inverse-on-surface":          "#eef0ff",
-            "outline":                     "#707881",
-            "on-background":               "#131b2e",
-            "secondary-container":         "#fed01b",
-            "primary-fixed":               "#cce5ff",
-            "tertiary-fixed":              "#c4e7ff",
-            "inverse-surface":             "#283044",
-            "on-primary-container":        "#fdfcff",
-            "tertiary":                    "#006387",
-            "surface-bright":              "#faf8ff",
-            "on-tertiary-fixed":           "#001e2c",
-            "primary-container":           "#007bb9",
-            "primary":                     "#006194",
-            "tertiary-container":          "#007da9",
-            "primary-fixed-dim":           "#93ccff",
-            "error":                       "#ba1a1a",
-            "surface-container-lowest":    "#ffffff",
-            "surface-variant":             "#dae2fd",
-            "on-error-container":          "#93000a",
-            "surface":                     "#faf8ff",
-            "on-primary-fixed":            "#001d31",
-            "on-surface-variant":          "#3f4850",
-            "secondary-fixed":             "#ffe083"
-          },
-          borderRadius: {
-            "DEFAULT": "1rem",
-            "lg":      "2rem",
-            "xl":      "3rem",
-            "full":    "9999px"
-          },
-          fontFamily: {
-            "sans":        ["Plus Jakarta Sans", "ui-sans-serif", "system-ui"],
-            "headline-sm": ["Plus Jakarta Sans"],
-            "label-md":    ["Plus Jakarta Sans"],
-            "body-lg":     ["Plus Jakarta Sans"],
-            "headline-lg": ["Plus Jakarta Sans"],
-            "headline-md": ["Plus Jakarta Sans"],
-            "label-lg":    ["Plus Jakarta Sans"],
-            "body-md":     ["Plus Jakarta Sans"],
-            "body-sm":     ["Plus Jakarta Sans"],
-            "headline-xl": ["Plus Jakarta Sans"],
-            "label-sm":    ["Plus Jakarta Sans"],
-            "display":     ["Plus Jakarta Sans"]
-          }
-        }
-      }
-    };
-  </script>
-
-  <style>
-    @layer base {
-      html, body { margin: 0; padding: 0; }
-      body { overscroll-behavior: none; font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui; }
-      main > :first-child { margin-top: 0 !important; }
-      main > :last-child { margin-bottom: 0 !important; }
-    }
-    ::-webkit-scrollbar { display: none; }
-    .material-symbols-outlined {
-      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-      user-select: none;
-    }
-  </style>
-</head>
-<body class="bg-background font-sans text-on-surface antialiased min-h-screen flex flex-col overflow-x-hidden">
-
-  <!-- ========================================================================= -->
-  <!-- HEADER NAVBAR WITH STICKY BLUR (SOFT UI NAVIGATION)                       -->
-  <!-- ========================================================================= -->
-  <header class="fixed top-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-100">
-    <div class="h-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
-      
-      <!-- Brand Logo -->
-      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-        <a class="flex items-center gap-2 group shrink-0" href="{{ url('/') }}">
-          <div class="w-10 h-10 bg-primary rounded-2xl flex items-center justify-center text-white shadow-[0_4px_12px_rgba(0,97,148,0.25)] shrink-0 group-hover:scale-105 transition-transform">
-            <span class="material-symbols-outlined text-[24px]">local_shipping</span>
-          </div>
-          <div class="flex flex-col min-w-0 max-w-[130px] sm:max-w-[200px]">
-            <span class="font-headline-sm text-sm sm:text-base font-extrabold text-primary tracking-tight truncate leading-tight">SHIFT</span>
-            <span class="font-label-sm text-[10px] sm:text-xs text-on-surface-variant font-semibold uppercase tracking-wider truncate">Pindah &amp; Bersih</span>
-          </div>
-        </a>
-        <div class="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high/60 shrink-0">
-          <span class="material-symbols-outlined text-primary text-[15px]">verified_user</span>
-          <span class="font-label-sm text-xs text-on-surface-variant font-medium">SSL Terenkripsi</span>
-        </div>
-      </div>
-
-      <!-- Main Navigation Links (Desktop) -->
-      <nav class="hidden md:flex items-center gap-1.5 bg-surface-container-low/80 p-1.5 rounded-full shadow-[0_0_1px_rgba(2,132,199,0.05)]">
-        <a aria-current="page" class="px-4 py-1.5 transition-colors {{ ($selectedCategory === 'all') ? 'bg-surface-container-high text-on-surface font-semibold shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }} rounded-full text-xs sm:text-sm" href="{{ url('/') }}?category=all">Beranda</a>
-        <a class="px-4 py-1.5 rounded-full text-xs sm:text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="{{ url('/') }}#katalog-mvc">Katalog Layanan</a>
-        <a class="px-4 py-1.5 rounded-full text-xs sm:text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer" onclick="selectServiceCategory('moving')">Layanan Pindahan</a>
-        <a class="px-4 py-1.5 rounded-full text-xs sm:text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer" onclick="selectServiceCategory('cleaning')">Layanan Deep Clean</a>
-        <a class="px-4 py-1.5 rounded-full text-xs sm:text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" href="{{ asset('history.html') }}">Riwayat &amp; Bantuan</a>
-        <a class="px-4 py-1.5 rounded-full text-xs sm:text-sm text-primary font-bold hover:bg-primary-fixed/40 transition-colors" href="{{ asset('mitra.html') }}">Portal Mitra</a>
-      </nav>
-
-      <!-- Right Action Controls (CS Button, Dynamic Auth Header Nav & Mobile Hamburger) -->
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <a class="hidden sm:flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-surface-container hover:bg-surface-container-high transition-all text-on-surface text-xs sm:text-sm font-semibold cursor-pointer" href="#" onclick="if(typeof openWhatsAppCS==='function') openWhatsAppCS(); return false;">
-          <span class="material-symbols-outlined text-primary text-[18px]">support_agent</span>
-          <span class="hidden lg:inline">Bantuan 24/7</span>
-        </a>
-        
-        <!-- Dynamic Header Nav Container: Populated by app.js renderAuthHeaderNav() -->
-        <div id="authHeaderNav" class="flex items-center gap-1.5"></div>
-
-        <!-- Mobile Menu Hamburger Button -->
-        <button id="mobileMenuBtn" type="button" class="md:hidden w-10 h-10 rounded-xl bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-all cursor-pointer shrink-0" aria-label="Buka Menu Navigasi" onclick="toggleMobileNav()">
-          <span id="mobileMenuIcon" class="material-symbols-outlined text-[24px]">menu</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Mobile Navigation Drawer / Dropdown -->
-    <div id="mobileNavMenu" class="hidden md:hidden border-t border-slate-100 bg-surface/95 backdrop-blur-2xl px-4 py-4 shadow-xl flex flex-col gap-2 transition-all duration-300">
-      <a class="px-4 py-2.5 rounded-xl font-medium text-sm transition-colors {{ ($selectedCategory === 'all') ? 'bg-primary-fixed/50 text-primary font-bold' : 'text-on-surface-variant hover:bg-surface-container-high' }} flex items-center gap-2" href="{{ url('/') }}?category=all">
-        <span class="material-symbols-outlined text-[20px]">home</span> Beranda (Semua)
-      </a>
-      <a class="px-4 py-2.5 rounded-xl font-medium text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-2" href="{{ url('/') }}#katalog-mvc">
-        <span class="material-symbols-outlined text-[20px]">category</span> Katalog Layanan
-      </a>
-      <a class="px-4 py-2.5 rounded-xl font-medium text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-2 cursor-pointer" onclick="toggleMobileNav(); selectServiceCategory('moving');">
-        <span class="material-symbols-outlined text-[20px]">local_shipping</span> Layanan Pindahan
-      </a>
-      <a class="px-4 py-2.5 rounded-xl font-medium text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-2 cursor-pointer" onclick="toggleMobileNav(); selectServiceCategory('cleaning');">
-        <span class="material-symbols-outlined text-[20px]">cleaning_services</span> Layanan Deep Clean
-      </a>
-      <a class="px-4 py-2.5 rounded-xl font-medium text-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-2" href="{{ asset('history.html') }}">
-        <span class="material-symbols-outlined text-[20px]">history</span> Riwayat &amp; Bantuan
-      </a>
-      <a class="px-4 py-2.5 rounded-xl font-medium text-sm text-primary font-bold hover:bg-primary-fixed/40 transition-colors flex items-center gap-2" href="{{ asset('mitra.html') }}">
-        <span class="material-symbols-outlined text-[20px]">badge</span> Portal Mitra
-      </a>
-      <a class="px-4 py-2.5 rounded-xl font-medium text-sm text-on-surface bg-surface-container hover:bg-surface-container-high transition-colors flex items-center gap-2 cursor-pointer" href="#" onclick="if(typeof openWhatsAppCS==='function') openWhatsAppCS(); return false;">
-        <span class="material-symbols-outlined text-primary text-[20px]">support_agent</span> Bantuan CS WhatsApp 24/7
-      </a>
-    </div>
-  </header>
-
-  <!-- ========================================================================= -->
-  <!-- MAIN VIEW CONTAINER                                                       -->
-  <!-- ========================================================================= -->
-  <main class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 flex-1 flex flex-col gap-8 sm:gap-12">
-
+@section('content')
     <!-- ========================================================================= -->
     <!-- HERO BANNER SECTION (CLEAN ON-DEMAND SOFT UI)                             -->
     <!-- ========================================================================= -->
@@ -219,7 +47,7 @@
       <div class="absolute -bottom-20 left-1/3 w-64 sm:w-80 h-64 sm:h-80 rounded-full bg-secondary-fixed blur-3xl opacity-20 pointer-events-none"></div>
 
       <div class="relative z-10 max-w-4xl mx-auto flex flex-col items-center text-center py-2 sm:py-4">
-        
+
         <!-- Live Status Pill -->
         <div class="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-2xl sm:rounded-full bg-surface-container-high/90 backdrop-blur-md shadow-sm mb-4 border border-slate-200/70 max-w-full text-center">
           <span class="inline-flex items-center gap-1.5">
@@ -234,13 +62,13 @@
         <h1 class="font-display text-2xl sm:text-4xl md:text-5xl lg:text-6xl text-on-surface tracking-tight font-extrabold leading-tight break-words">
           Solusi <span class="text-primary bg-clip-text">Pindahan Barang</span> &amp; <span class="text-secondary bg-clip-text">Deep Cleaning</span> Paling Praktis
         </h1>
-        
+
         <p class="text-sm sm:text-base md:text-lg text-on-surface-variant mt-3 max-w-2xl leading-relaxed break-words">
           Pesan armada angkut (Pickup, Box, Truk Engkel) atau teknisi spesialis deep clean hunian dalam hitungan detik. Melayani area <span class="font-bold text-on-surface">{{ $shift->coverage }}</span> dengan tarif presisi kalkulasi GPS.
         </p>
 
         <!-- Main Hero CTA Action Buttons -->
-        <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 mt-6 w-full justify-center max-w-md">
+        <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 mt-6 w-full justify-center max-w-2xl">
           <button onclick="selectServiceCategory('moving')" type="button" class="w-full sm:w-auto px-6 py-3.5 rounded-full bg-primary hover:bg-primary-container text-on-primary text-sm sm:text-base font-bold shadow-lg shadow-primary/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer">
             <span class="material-symbols-outlined text-[20px] sm:text-[22px]">local_shipping</span>
             <span>Pesan Jasa Pindahan</span>
@@ -261,7 +89,7 @@
               </div>
               <div class="min-w-0">
                 <span class="text-sm sm:text-base font-bold text-on-surface truncate block">Informasi Utama Platform SHIFT</span>
-                <span class="block text-xs text-on-surface-variant font-medium">Server-Side Laravel MVC Architecture (Week 9 Foundation)</span>
+                <span class="block text-xs text-on-surface-variant font-medium">Laravel MVC + Eloquent ORM Database Integration (Week 9 - Task 03)</span>
               </div>
             </div>
             <div class="flex items-center gap-2 bg-surface-container-high/60 px-3 py-1.5 rounded-full self-start sm:self-auto shrink-0">
@@ -281,9 +109,9 @@
               </span>
             </div>
             <div class="flex flex-col min-w-0">
-              <span class="text-xs text-on-surface-variant font-medium">Paradigma Server:</span>
+              <span class="text-xs text-on-surface-variant font-medium">Sumber Data Layanan:</span>
               <span class="text-xs sm:text-sm md:text-base font-bold text-on-surface leading-tight mt-0.5 break-words">
-                Laravel MVC &amp; Blade Engine
+                Database via Eloquent Model
               </span>
             </div>
             <div class="flex flex-col min-w-0 sm:col-span-2 md:col-span-1">
@@ -314,129 +142,162 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- SERVICE CATALOG WITH INTERACTIVE FILTER (BENTO GRID LAYANAN SHIFT)        -->
+    <!-- // WEEK 9 - TASK 03: SERVICE CATALOG FROM DATABASE (ELOQUENT MODEL)       -->
     <!-- ========================================================================= -->
     <section class="flex flex-col gap-6" id="katalog-mvc">
-      
+
       <!-- Catalog Header & Filter Control Buttons -->
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <span class="text-xs sm:text-sm text-primary font-bold uppercase tracking-wider">Katalog Layanan SHIFT &mdash; Laravel Blade</span>
+          <span class="text-xs sm:text-sm text-primary font-bold uppercase tracking-wider">Katalog Layanan SHIFT &mdash; Eloquent Database</span>
           <h2 class="text-xl sm:text-2xl md:text-3xl text-on-surface font-extrabold tracking-tight mt-1 break-words">
             Pilihan Layanan Siap Dipesan
           </h2>
           <p class="text-xs sm:text-sm text-on-surface-variant mt-1">
-            Data layanan dikelola secara terstruktur oleh sistem backend Laravel dan dirender secara dinamis melalui Blade template <code class="font-mono text-primary bg-primary-fixed/30 px-1 rounded text-xs">shift.blade.php</code>.
+            Seluruh katalog layanan diambil 100% dinamis dari database melalui Model <code class="font-mono text-primary bg-primary-fixed/30 px-1.5 py-0.5 rounded text-xs">App\Models\Service</code>.
           </p>
         </div>
 
-        <!-- Filter Pill Buttons -->
-        <div class="flex flex-wrap items-center gap-1.5 bg-surface-container-low/80 p-1.5 rounded-full border border-slate-200 self-start md:self-auto shrink-0 shadow-sm">
-          
-          <!-- Filter: Semua -->
-          <a href="{{ url('/') }}?category=all#katalog-mvc"
-             class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'all') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
-            <span class="material-symbols-outlined text-[16px]">widgets</span>
-            <span>Semua (6)</span>
-          </a>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3 self-start lg:self-auto">
+          <!-- Filter Pill Buttons (Dynamic DB Counts) -->
+          <div class="flex flex-wrap items-center gap-1.5 bg-surface-container-low/80 p-1.5 rounded-full border border-slate-200 shrink-0 shadow-sm">
+            <!-- Filter: Semua -->
+            <a href="{{ route('shift.home') }}?category=all#katalog-mvc"
+               class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'all') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
+              <span class="material-symbols-outlined text-[16px]">widgets</span>
+              <span>Semua ({{ $categoryCounts['all'] }})</span>
+            </a>
 
-          <!-- Filter: Pindahan -->
-          <a href="{{ url('/') }}?category=moving#katalog-mvc"
-             class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'moving') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
-            <span class="material-symbols-outlined text-[16px]">local_shipping</span>
-            <span>Pindahan &amp; Armada (4)</span>
-          </a>
+            <!-- Filter: Pindahan -->
+            <a href="{{ route('shift.home') }}?category=moving#katalog-mvc"
+               class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'moving') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
+              <span class="material-symbols-outlined text-[16px]">local_shipping</span>
+              <span>Pindahan &amp; Armada ({{ $categoryCounts['moving'] }})</span>
+            </a>
 
-          <!-- Filter: Deep Cleaning -->
-          <a href="{{ url('/') }}?category=cleaning#katalog-mvc"
-             class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'cleaning') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
-            <span class="material-symbols-outlined text-[16px]">cleaning_services</span>
-            <span>Deep Cleaning (2)</span>
-          </a>
+            <!-- Filter: Deep Cleaning -->
+            <a href="{{ route('shift.home') }}?category=cleaning#katalog-mvc"
+               class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'cleaning') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
+              <span class="material-symbols-outlined text-[16px]">cleaning_services</span>
+              <span>Deep Cleaning ({{ $categoryCounts['cleaning'] }})</span>
+            </a>
+          </div>
 
+          {{-- // WEEK 9 - TASK 03: Tombol Pintasan ke Halaman CRUD Manajemen Layanan --}}
+          <a href="{{ route('services.index') }}"
+             class="px-4 py-2.5 rounded-full bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container text-xs sm:text-sm font-extrabold shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-1.5 shrink-0">
+            <span class="material-symbols-outlined text-[18px]">edit_note</span>
+            <span>Kelola Layanan (CRUD)</span>
+          </a>
         </div>
       </div>
 
       <!-- Result Counter Banner -->
       <div class="flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-surface-container-low/60 border border-slate-100 text-xs text-on-surface-variant">
         <div class="flex items-center gap-2">
-          <span class="material-symbols-outlined text-primary text-[18px]">filter_list</span>
-          <span>Menampilkan <strong class="text-on-surface">{{ $totalServices }} Layanan</strong> dalam kategori: <span class="font-extrabold text-primary uppercase">{{ $selectedCategory }}</span></span>
+          <span class="material-symbols-outlined text-primary text-[18px]">database</span>
+          <span>Menampilkan <strong class="text-on-surface">{{ $totalServices }} Layanan</strong> dari database dalam kategori: <span class="font-extrabold text-primary uppercase">{{ $selectedCategory }}</span></span>
         </div>
-        <span class="text-[11px] text-slate-400 hidden sm:inline">Data dipasok dari Route/Controller &rarr; Blade View</span>
+        <a href="{{ route('services.create') }}" class="text-xs font-bold text-primary hover:underline hidden sm:inline-flex items-center gap-1">
+          <span class="material-symbols-outlined text-[15px]">add_circle</span> Tambah Layanan Baru
+        </a>
       </div>
 
-      <!-- DYNAMIC SERVICE CARDS GRID -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-        @foreach ($services as $service)
-          @php
-            $nomorFormatted = sprintf('%02d', $service['nomor']);
-          @endphp
-        <div class="group relative rounded-3xl bg-surface-container-lowest/90 backdrop-blur-xl p-5 sm:p-6 shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col justify-between border border-slate-100 overflow-hidden">
-
-          <div class="flex flex-col gap-4 relative z-10">
-            <!-- Header: Ikon & Badge Kategori -->
-            <div class="flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
-              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl {{ $service['icon_bg'] }} flex items-center justify-center shadow-inner transition-colors duration-300 shrink-0">
-                <span class="material-symbols-outlined text-[28px] sm:text-[32px]">{{ $service['ikon'] }}</span>
-              </div>
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">#{{ $nomorFormatted }}</span>
-                <span class="px-2.5 py-1 rounded-full {{ $service['badge_color'] }} text-xs font-extrabold uppercase tracking-wider">{{ $service['badge'] }}</span>
-              </div>
-            </div>
-
-            <!-- Konten: Label, Judul & Deskripsi -->
-            <div>
-              <span class="text-xs font-extrabold text-primary uppercase tracking-wider">{{ $service['category_label'] }}</span>
-              <h3 class="text-lg sm:text-xl text-on-surface font-extrabold {{ $service['hover_text'] }} transition-colors mt-0.5 break-words leading-snug">
-                {{ $service['nama'] }}
-              </h3>
-              <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed mt-2 line-clamp-3">
-                {{ $service['deskripsi'] }}
-              </p>
-            </div>
-
-            <!-- Fitur Unggulan -->
-            <div class="p-3 rounded-2xl bg-surface-container-low/60 border border-slate-100">
-              <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">Fitur Unggulan:</span>
-              <ul class="flex flex-col gap-1">
-                @foreach ($service['features'] as $feature)
-                <li class="flex items-center gap-2 text-xs text-on-surface-variant">
-                  <span class="material-symbols-outlined text-[15px] text-emerald-500 shrink-0">check_circle</span>
-                  <span class="truncate">{{ $feature }}</span>
-                </li>
-                @endforeach
-              </ul>
-            </div>
-
-            <!-- Tarif Mulai Dari -->
-            <div class="p-3 sm:p-3.5 rounded-2xl bg-surface-container-low/70 border border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex flex-col min-w-0">
-                <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Tarif Mulai Dari</span>
-                <span class="text-base sm:text-lg font-extrabold text-primary">{{ $service['harga_formatted'] }}</span>
-              </div>
-              <span class="inline-flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
-                <span class="material-symbols-outlined text-[14px]">verified</span> Terverifikasi
-              </span>
-            </div>
+      <!-- DYNAMIC SERVICE CARDS GRID (100% DATABASE VIA ELOQUENT) -->
+      @if ($services->isEmpty())
+        <div class="rounded-3xl bg-surface-container-lowest p-8 sm:p-12 border border-slate-100 shadow-md text-center flex flex-col items-center gap-3">
+          <div class="w-16 h-16 rounded-2xl bg-primary-fixed/50 text-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[34px]">inventory_2</span>
           </div>
-
-          <!-- Tombol CTA Pesan Layanan -->
-          <div class="pt-4 mt-4 border-t border-slate-100 relative z-10">
-            <a href="{{ $service['link'] }}"
-               onclick="{{ $service['action_onclick'] }}; return false;"
-               class="w-full py-3 sm:py-3.5 px-4 rounded-full {{ $service['btn_class'] }} text-xs sm:text-sm font-bold flex items-center justify-between shadow-md transition-all cursor-pointer">
-              <span class="truncate pr-2">{{ $service['btn_text'] }}</span>
-              <span class="w-7 h-7 rounded-full bg-current/15 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-              </span>
-            </a>
-          </div>
-
+          <h3 class="text-lg sm:text-xl font-extrabold text-on-surface">Belum Ada Layanan di Kategori Ini</h3>
+          <p class="text-xs sm:text-sm text-on-surface-variant max-w-md">
+            Data layanan pada database saat ini kosong untuk kategori <strong>{{ $selectedCategory }}</strong>. Silakan tambahkan layanan baru melalui panel Manajemen Layanan SHIFT.
+          </p>
+          <a href="{{ route('services.create') }}" class="mt-2 px-6 py-3 rounded-full bg-primary hover:bg-primary-container text-on-primary text-xs sm:text-sm font-bold shadow-md transition-all inline-flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px]">add</span>
+            <span>Tambah Layanan Pertama</span>
+          </a>
         </div>
-        @endforeach
-      </div>
+      @else
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          @foreach ($services as $index => $service)
+            @php
+              // // WEEK 9 - TASK 03: Ambil properti presentasi dinamis dari Eloquent Model Service
+              $nomorFormatted = sprintf('%02d', $index + 1);
+              $ui = $service->ui_meta;
+              $features = $service->features_list;
+            @endphp
+          <div class="group relative rounded-3xl bg-surface-container-lowest/90 backdrop-blur-xl p-5 sm:p-6 shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col justify-between border border-slate-100 overflow-hidden">
+
+            <div class="flex flex-col gap-4 relative z-10">
+              <!-- Header: Ikon & Badge Kategori -->
+              <div class="flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl {{ $ui['icon_bg'] }} flex items-center justify-center shadow-inner transition-colors duration-300 shrink-0">
+                  <span class="material-symbols-outlined text-[28px] sm:text-[32px]">{{ $service->ikon ?: 'local_shipping' }}</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">#{{ $nomorFormatted }}</span>
+                  <span class="px-2.5 py-1 rounded-full {{ $ui['badge_color'] }} text-xs font-extrabold uppercase tracking-wider">{{ $service->badge ?: 'Tersedia 24/7' }}</span>
+                </div>
+              </div>
+
+              <!-- Konten: Label, Judul & Deskripsi -->
+              <div>
+                <span class="text-xs font-extrabold text-primary uppercase tracking-wider">{{ $service->kategori_label ?: 'Layanan SHIFT' }}</span>
+                <h3 class="text-lg sm:text-xl text-on-surface font-extrabold {{ $ui['hover_text'] }} transition-colors mt-0.5 break-words leading-snug">
+                  {{ $service->nama }}
+                </h3>
+                <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed mt-2 line-clamp-3">
+                  {{ $service->deskripsi }}
+                </p>
+              </div>
+
+              <!-- Fitur Unggulan -->
+              <div class="p-3 rounded-2xl bg-surface-container-low/60 border border-slate-100">
+                <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">Fitur Unggulan:</span>
+                <ul class="flex flex-col gap-1">
+                  @foreach ($features as $feature)
+                  <li class="flex items-center gap-2 text-xs text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[15px] text-emerald-500 shrink-0">check_circle</span>
+                    <span class="truncate">{{ $feature }}</span>
+                  </li>
+                  @endforeach
+                </ul>
+              </div>
+
+              <!-- Tarif Mulai Dari -->
+              <div class="p-3 sm:p-3.5 rounded-2xl bg-surface-container-low/70 border border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex flex-col min-w-0">
+                  <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Tarif Mulai Dari</span>
+                  <span class="text-base sm:text-lg font-extrabold text-primary">{{ $service->harga_formatted }}</span>
+                </div>
+                <span class="inline-flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
+                  <span class="material-symbols-outlined text-[14px]">verified</span> Terverifikasi
+                </span>
+              </div>
+            </div>
+
+            <!-- Tombol CTA Pesan Layanan & Pintasan Edit -->
+            <div class="pt-4 mt-4 border-t border-slate-100 relative z-10 flex items-center gap-2">
+              <a href="{{ $ui['link'] }}"
+                 onclick="{{ $ui['action_onclick'] }}; return false;"
+                 class="flex-1 py-3 sm:py-3.5 px-4 rounded-full {{ $ui['btn_class'] }} text-xs sm:text-sm font-bold flex items-center justify-between shadow-md transition-all cursor-pointer">
+                <span class="truncate pr-2">{{ $ui['btn_text'] }}</span>
+                <span class="w-7 h-7 rounded-full bg-current/15 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                </span>
+              </a>
+              <a href="{{ route('services.edit', $service) }}"
+                 title="Edit layanan ini"
+                 class="w-11 h-11 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface flex items-center justify-center transition-colors shrink-0 border border-slate-200/70">
+                <span class="material-symbols-outlined text-[18px] text-primary">edit</span>
+              </a>
+            </div>
+
+          </div>
+          @endforeach
+        </div>
+      @endif
 
     </section>
 
@@ -531,7 +392,7 @@
           <span class="w-8 h-8 rounded-xl bg-primary-fixed/60 text-primary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[18px]">account_tree</span>
           </span>
-          <span>Dokumentasi Arsitektur Laravel &amp; Blade View (Week 9)</span>
+          <span>Dokumentasi Arsitektur Laravel &amp; Eloquent CRUD (Week 9 - Task 03)</span>
         </span>
         <span class="material-symbols-outlined text-primary group-open:rotate-180 transition-transform duration-200 text-[20px]">
           expand_more
@@ -539,10 +400,10 @@
       </summary>
 
       <div class="mt-5 pt-5 border-t border-slate-200/70 flex flex-col gap-6 text-xs sm:text-sm">
-        
+
         <!-- Alur Kerja Laravel -->
         <div class="flex flex-col gap-2">
-          <span class="font-bold text-xs uppercase tracking-wider text-on-surface-variant">Alur Kerja Eksekusi Laravel SHIFT</span>
+          <span class="font-bold text-xs uppercase tracking-wider text-on-surface-variant">Alur Kerja Eksekusi Laravel SHIFT (Database-Driven)</span>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
             <div class="p-3 rounded-xl bg-surface-container/70 border border-slate-200 flex flex-col gap-1">
               <span class="text-[10px] font-extrabold text-primary uppercase tracking-wider flex items-center gap-1">
@@ -556,18 +417,18 @@
 
             <div class="p-3 rounded-xl bg-primary-fixed/20 border border-primary/20 flex flex-col gap-1">
               <span class="text-[10px] font-extrabold text-primary uppercase tracking-wider flex items-center gap-1">
-                <span class="material-symbols-outlined text-[14px]">tune</span> 2. Route &amp; Controller
+                <span class="material-symbols-outlined text-[14px]">tune</span> 2. Controller
               </span>
-              <span class="font-bold text-on-surface">routes/web.php</span>
+              <span class="font-bold text-on-surface">ServiceController</span>
               <span class="text-[11px] text-on-surface-variant">Filter kategori: <code class="font-mono text-primary font-bold">'{{ $selectedCategory }}'</code></span>
             </div>
 
             <div class="p-3 rounded-xl bg-secondary-container/30 border border-secondary/20 flex flex-col gap-1">
               <span class="text-[10px] font-extrabold text-secondary uppercase tracking-wider flex items-center gap-1">
-                <span class="material-symbols-outlined text-[14px]">database</span> 3. Data &amp; Model
+                <span class="material-symbols-outlined text-[14px]">database</span> 3. Eloquent Model
               </span>
-              <span class="font-bold text-on-surface">ShiftPlatformData</span>
-              <span class="text-[11px] text-on-surface-variant">Filter data: <strong class="text-primary font-bold">{{ $totalServices }} layanan</strong></span>
+              <span class="font-bold text-on-surface">App\Models\Service</span>
+              <span class="text-[11px] text-on-surface-variant">Query DB: <strong class="text-primary font-bold">{{ $totalServices }} layanan</strong></span>
             </div>
 
             <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col gap-1">
@@ -593,55 +454,4 @@
 
       </div>
     </details>
-
-  </main>
-
-  <!-- ========================================================================= -->
-  <!-- FOOTER MODERN (SOFT UI DYNAMIC FOOTER)                                    -->
-  <!-- ========================================================================= -->
-  <footer class="bg-surface-container-lowest border-t border-slate-100 py-6 mt-auto">
-    <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-on-surface-variant text-xs sm:text-sm text-center sm:text-left">
-      <div class="flex flex-col sm:flex-row items-center gap-2">
-        <div class="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-on-primary shrink-0">
-          <span class="material-symbols-outlined text-[14px]">local_shipping</span>
-        </div>
-        <span class="font-bold text-on-surface">{{ $shift->name }} Platform {{ $shift->appVersion }}</span>
-        <span class="text-slate-400 hidden sm:inline">•</span>
-        <span>© {{ date('Y') }} {{ $shift->companyName }}. All Rights Reserved.</span>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-        <a href="{{ asset('auth.html') }}?path=role-selection" class="hover:text-primary transition-colors font-semibold">Portal Akses</a>
-        <a href="{{ asset('mitra.html') }}" class="hover:text-primary transition-colors font-semibold">Portal Mitra</a>
-        <a href="{{ asset('history.html') }}" class="hover:text-primary transition-colors font-semibold">Pusat Bantuan</a>
-        <a href="#" onclick="if(typeof openWhatsAppCS==='function') openWhatsAppCS(); return false;" class="hover:text-primary transition-colors font-semibold">Hubungi CS ({{ $shift->csHotline }})</a>
-      </div>
-    </div>
-  </footer>
-
-  <!-- Script Helper for Mobile Nav -->
-  <script>
-    function toggleMobileNav() {
-      const menu = document.getElementById('mobileNavMenu');
-      const icon = document.getElementById('mobileMenuIcon');
-      if (!menu) return;
-      const isHidden = menu.classList.contains('hidden');
-      if (isHidden) {
-        menu.classList.remove('hidden');
-        if (icon) icon.textContent = 'close';
-      } else {
-        menu.classList.add('hidden');
-        if (icon) icon.textContent = 'menu';
-      }
-    }
-  </script>
-
-  <!-- Supabase JS SDK CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- Central Shift Core Data Handler -->
-  <script src="{{ asset('src/shift-core.js') }}"></script>
-  <!-- App Dynamic Engine Script -->
-  <script src="{{ asset('src/app.js') }}"></script>
-</body>
-</html>
-
+@endsection

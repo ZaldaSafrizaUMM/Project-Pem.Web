@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Service;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class Week9Task02Test extends TestCase
 {
+    use RefreshDatabase;
     /**
      * WEEK 9 - TASK 02: Uji route /test-eloquent dan query Eloquent
      */
