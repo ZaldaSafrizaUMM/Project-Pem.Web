@@ -33,8 +33,9 @@ class Week11Task02ProtectApiTest extends TestCase
             'password' => Hash::make('pelanggan123'),
         ]);
 
-        // Terbitkan token JWT yang valid untuk user
-        $this->validToken = (string) auth('api')->login($this->user);
+        // Terbitkan token JWT yang valid tanpa menyetel user in-memory pada guard
+        // agar request tanpa token / token palsu tetap diuji secara realistis.
+        $this->validToken = (string) auth('api')->fromUser($this->user);
     }
 
     /**
