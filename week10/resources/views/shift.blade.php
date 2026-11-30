@@ -566,7 +566,7 @@
 
       <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
         <a href="{{ url('/admin/services') }}" class="hover:text-primary transition-colors font-semibold">Panel Admin</a>
-        <a href="{{ asset('auth.html') }}?path=role-selection" class="hover:text-primary transition-colors font-semibold">Portal Akses</a>
+        <a href="{{ route('login') }}" class="hover:text-primary transition-colors font-semibold">Portal Akses</a>
         <a href="{{ url('/daftar-mitra') }}" class="hover:text-primary transition-colors font-semibold">Daftar Mitra</a>
         <a href="{{ asset('history.html') }}" class="hover:text-primary transition-colors font-semibold">Pusat Bantuan</a>
         <a href="#" onclick="if(typeof openWhatsAppCS==='function') openWhatsAppCS(); return false;" class="hover:text-primary transition-colors font-semibold">Hubungi CS ({{ $shift->csHotline }})</a>

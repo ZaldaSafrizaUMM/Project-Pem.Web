@@ -41,6 +41,9 @@ Route::post('/admin/login', [AuthController::class, 'login'])->name('admin.login
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
 
+Route::get('/profile', [AuthController::class, 'profile'])->name('profile');
+Route::post('/profile', [AuthController::class, 'updateProfile'])->name('profile.update');
+
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/logout', [AuthController::class, 'logout']);
 Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.logout');

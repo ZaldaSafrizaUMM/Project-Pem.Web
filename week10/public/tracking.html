@@ -15,15 +15,15 @@
                   sessionStorage.getItem('shift_user') || 
                   localStorage.getItem('shift_user');
         if (!raw) {
-          window.location.replace('./auth.html?path=login-customer&redirect=' + encodeURIComponent(window.location.pathname + window.location.search));
+          window.location.replace('/login');
           return;
         }
         var u = JSON.parse(raw);
-        if (!u || !u.id) {
-          window.location.replace('./auth.html?path=login-customer&redirect=' + encodeURIComponent(window.location.pathname + window.location.search));
+        if (!u || (!u.id && !u.email && !u.name)) {
+          window.location.replace('/login');
         }
       } catch(e) {
-        window.location.replace('./auth.html?path=login-customer');
+        window.location.replace('/login');
       }
     })();
   </script>

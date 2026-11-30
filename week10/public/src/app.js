@@ -807,9 +807,8 @@ function updateUserProfileUI() {
 
 window.renderAuthHeaderNav = function() {
   const containers = document.querySelectorAll('#authHeaderNav, .js-user-auth-header');
-  const isLoggedIn = Boolean(state.user && state.user.isLoggedIn);
-  const userName = state.user?.name || "Pelanggan VIP";
-  const userRole = state.user?.role || "Pelanggan VIP";
+  const isLoggedIn = window.checkIsLoggedIn();
+  const userName = window.__SHIFT_AUTH_USER__?.name || state.user?.name || "Pelanggan SHIFT";
 
   containers.forEach(container => {
     if (!container) return;
@@ -817,33 +816,25 @@ window.renderAuthHeaderNav = function() {
     if (!isLoggedIn) {
       container.innerHTML = `
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <a href="./auth.html?mode=signin" class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-[11px] sm:text-xs md:text-sm font-bold transition-all flex items-center gap-1 shadow-sm border border-slate-200/60 cursor-pointer whitespace-nowrap">
+          <a href="/login" class="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-[11px] sm:text-xs md:text-sm font-bold transition-all flex items-center gap-1 shadow-sm border border-slate-200/60 cursor-pointer whitespace-nowrap">
             <span class="material-symbols-outlined text-primary text-[15px] sm:text-[17px]">login</span>
-            <span>Masuk</span>
+            <span>Sign In</span>
           </a>
-          <a href="./auth.html?mode=signup" class="px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-primary hover:bg-primary-container text-on-primary text-[11px] sm:text-xs md:text-sm font-bold transition-all flex items-center gap-1 shadow-md cursor-pointer whitespace-nowrap">
+          <a href="/register" class="px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-primary hover:bg-primary-container text-on-primary text-[11px] sm:text-xs md:text-sm font-bold transition-all flex items-center gap-1 shadow-md cursor-pointer whitespace-nowrap">
             <span class="material-symbols-outlined text-[15px] sm:text-[17px]">person_add</span>
-            <span>Daftar</span>
+            <span>Sign Up</span>
           </a>
         </div>
       `;
     } else {
-      const isMitraUser = Boolean(state.user?.isMitra);
-      const targetLink = isMitraUser ? './mitra.html' : './profile.html';
-      const targetTitle = isMitraUser ? 'Buka Portal Tugas Mitra' : 'Buka Profil Saya';
-      const icon = isMitraUser ? 'engineering' : 'person';
+      const initial = (userName.trim()[0] || 'U').toUpperCase();
       container.innerHTML = `
-        <div class="flex items-center gap-space-xs pl-space-xs cursor-pointer group" onclick="window.location.href='${targetLink}'" title="${targetTitle}">
-          <div class="w-8 h-8 rounded-full ${isMitraUser ? 'bg-secondary-container text-on-secondary-fixed' : 'bg-primary text-on-primary'} flex items-center justify-center shadow-sm">
-            <span class="material-symbols-outlined text-[18px]">${icon}</span>
+        <a href="/profile" class="group flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full bg-surface-container-low hover:bg-primary-fixed/70 border border-slate-200/90 hover:border-primary/40 shadow-sm transition-all cursor-pointer" title="Buka Profil Akun (${userName})">
+          <div class="w-7 h-7 rounded-full bg-primary group-hover:bg-primary-container text-on-primary flex items-center justify-center text-xs font-extrabold shadow-sm">
+            ${initial}
           </div>
-          <div class="hidden lg:flex flex-col text-left">
-            <span class="font-label-md text-label-md text-on-surface font-semibold leading-tight js-user-name">${userName}</span>
-            <span class="font-label-sm text-label-sm text-primary font-bold leading-tight flex items-center gap-1">
-              ${userRole}
-            </span>
-          </div>
-        </div>
+          <span class="text-xs sm:text-sm font-extrabold text-on-surface group-hover:text-primary max-w-[140px] truncate js-user-name">${userName}</span>
+        </a>
       `;
     }
   });
@@ -856,33 +847,49 @@ window.toggleUserDropdownMenu = function(e) {
 };
 
 window.handleUserLogout = async function() {
-  const client = getSupabaseClient();
-  if (client) {
-    try { await client.auth.signOut(); } catch(e){}
-  }
-  
+  sessionStorage.removeItem('shift_logged_in_user');
+  localStorage.removeItem('shift_logged_in_user');
+  sessionStorage.removeItem('shift_user');
+  localStorage.removeItem('shift_user');
+  window.__SHIFT_AUTH_USER__ = null;
   if (state.user) {
     state.user.isLoggedIn = false;
   }
   saveStateToStorage();
-  window.renderAuthHeaderNav();
-  showToast('Sesi diperbarui.', 'info');
+  window.location.href = '/logout';
 };
 
 window.checkIsLoggedIn = function() {
-  if (state.user && state.user.isLoggedIn) return true;
-  const client = getSupabaseClient();
-  if (client && client.auth) {
+  if (window.__SHIFT_AUTH_USER__ && window.__SHIFT_AUTH_USER__.isLoggedIn) {
+    if (!state.user) state.user = {};
+    state.user.id = window.__SHIFT_AUTH_USER__.id || 999;
+    state.user.name = window.__SHIFT_AUTH_USER__.name || state.user.name;
+    state.user.email = window.__SHIFT_AUTH_USER__.email || state.user.email;
+    state.user.phone = window.__SHIFT_AUTH_USER__.phone || state.user.phone;
+    state.user.role = window.__SHIFT_AUTH_USER__.role || state.user.role;
+    state.user.isLoggedIn = true;
+    return true;
+  }
+  const rawStored = sessionStorage.getItem('shift_logged_in_user') ||
+                    localStorage.getItem('shift_logged_in_user') ||
+                    sessionStorage.getItem('shift_user') ||
+                    localStorage.getItem('shift_user');
+  if (rawStored) {
     try {
-      const session = client.auth.getSession();
-      if (session && session.user) {
+      const parsed = JSON.parse(rawStored);
+      if (parsed && (parsed.id || parsed.email || parsed.name)) {
         if (!state.user) state.user = {};
+        state.user.id = parsed.id || 999;
+        state.user.name = parsed.nama_lengkap || parsed.name || state.user.name;
+        state.user.email = parsed.email || state.user.email;
+        state.user.phone = parsed.nomor_hp || parsed.phone || state.user.phone;
+        state.user.role = parsed.role || state.user.role;
         state.user.isLoggedIn = true;
-        saveStateToStorage();
         return true;
       }
-    } catch(e){}
+    } catch (e) {}
   }
+  if (state.user && state.user.isLoggedIn) return true;
   return false;
 };
 
@@ -945,13 +952,13 @@ window.openAuthRequiredModal = function(targetRedirectUrl) {
         </div>
 
         <div class="grid grid-cols-2 gap-2">
-          <a href="./auth.html?mode=signin&redirect=${encodeURIComponent(target)}" class="w-full py-3 px-3 rounded-2xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-lg text-label-lg font-bold text-center flex items-center justify-center gap-1.5 shadow-sm transition-all border border-slate-200">
+          <a href="/login" class="w-full py-3 px-3 rounded-2xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-lg text-label-lg font-bold text-center flex items-center justify-center gap-1.5 shadow-sm transition-all border border-slate-200">
             <span class="material-symbols-outlined text-primary text-[18px]">login</span>
-            <span>Masuk</span>
+            <span>Sign In</span>
           </a>
-          <a href="./auth.html?mode=signup&redirect=${encodeURIComponent(target)}" class="w-full py-3 px-3 rounded-2xl bg-primary hover:bg-primary-container text-on-primary font-label-lg text-label-lg font-bold text-center flex items-center justify-center gap-1.5 shadow-md transition-all">
+          <a href="/register" class="w-full py-3 px-3 rounded-2xl bg-primary hover:bg-primary-container text-on-primary font-label-lg text-label-lg font-bold text-center flex items-center justify-center gap-1.5 shadow-md transition-all">
             <span class="material-symbols-outlined text-[18px]">person_add</span>
-            <span>Daftar Akun</span>
+            <span>Sign Up</span>
           </a>
         </div>
 
@@ -2475,7 +2482,7 @@ async function fetchActiveOrderFromSupabase() {
 
   if (!activeUser || !activeUser.id) {
     alert('Sesi Anda belum aktif. Silakan masuk terlebih dahulu untuk melacak pesanan Anda.');
-    window.location.replace('./auth.html?path=login-customer');
+    window.location.replace('/login');
     return;
   }
 
@@ -6201,7 +6208,7 @@ window.loadProfileFromSupabase = async function() {
 
   if (!activeUser || !activeUser.id) {
     alert('Sesi Anda belum aktif. Silakan masuk terlebih dahulu untuk mengakses profil.');
-    window.location.replace('./auth.html?path=login-customer');
+    window.location.replace('/login');
     return;
   }
 
@@ -6294,7 +6301,7 @@ window.saveProfileToSupabase = async function(e) {
 
   if (!activeUser || !activeUser.id) {
     alert('Sesi Anda belum aktif. Silakan masuk terlebih dahulu.');
-    window.location.replace('./auth.html?path=login-customer');
+    window.location.replace('/login');
     return;
   }
 
@@ -6581,13 +6588,13 @@ window.loadOrdersFromSupabase = async function() {
                         localStorage.getItem('shift_user');
   if (!loggedInJson) {
     console.warn('🔒 [History] Tidak ada sesi login aktif, mengarahkan ke auth.html...');
-    window.location.replace('./auth.html?path=login-customer');
+    window.location.replace('/login');
     return;
   }
   let activeUser = null;
   try { activeUser = JSON.parse(loggedInJson); } catch(e){}
   if (!activeUser || !activeUser.id) {
-    window.location.replace('./auth.html?path=login-customer');
+    window.location.replace('/login');
     return;
   }
 

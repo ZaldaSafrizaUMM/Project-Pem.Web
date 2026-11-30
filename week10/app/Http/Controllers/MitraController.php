@@ -129,6 +129,18 @@ class MitraController extends Controller
             'status_ketersediaan' => 'Online / Tersedia',
         ]);
 
+        // Otomatis loginkan pendaftar Mitra ke sesi aktif Laravel
+        session([
+            'shift_auth_user' => [
+                'id'     => $application->id,
+                'name'   => $application->nama_lengkap,
+                'email'  => $application->email,
+                'phone'  => $application->no_hp,
+                'role'   => 'mitra',
+                'status' => $application->status,
+            ],
+        ]);
+
         return redirect()->route('mitra.register.form')
             ->with('success', "Terima kasih, {$application->nama_lengkap}! Berkas pendaftaran Mitra (#REG-SHIFT-" . sprintf('%04d', $application->id) . ") beserta dokumen KTP Anda telah diterima dan sedang diverifikasi Tim Admin SHIFT.");
     }

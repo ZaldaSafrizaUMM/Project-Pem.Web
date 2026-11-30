@@ -353,17 +353,17 @@
           }
         }
 
-        // C. JIKA TIDAK ADA SESI SAMA SEKALI -> REDIRECT KE auth.html
-        if (!profileData || !profileData.id) {
+        // C. JIKA TIDAK ADA SESI SAMA SEKALI -> REDIRECT KE /login
+        if (!profileData || (!profileData.id && !profileData.email)) {
           alert('Sesi Anda belum aktif. Silakan masuk (Sign In) menggunakan akun Mitra SHIFT Anda terlebih dahulu.');
-          window.location.replace('./auth.html?path=login-mitra');
+          window.location.replace('/login');
           return false;
         }
 
         // D. JIKA ROLE ADALAH CUSTOMER -> ARAHKAN KE PORTAL PELANGGAN
         const rawRole = profileData.role || '';
-        if (rawRole === 'customer') {
-          window.location.replace('./index.php');
+        if (rawRole === 'customer' || rawRole === 'pelanggan') {
+          window.location.replace('/');
           return false;
         }
 
@@ -912,7 +912,7 @@
       localStorage.removeItem('shift_logged_in_user');
       sessionStorage.removeItem('shift_user');
       localStorage.removeItem('shift_user');
-      window.location.replace('./auth.html?path=login-mitra');
+      window.location.replace('/logout');
     }
 
     function showToast(msg) {

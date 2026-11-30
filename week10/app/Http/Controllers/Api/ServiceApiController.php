@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Service; // WEEK 10 - TASK 03: Import Eloquent Model Service
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class ServiceApiController extends Controller
 {
@@ -109,11 +110,20 @@ class ServiceApiController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate(
+        $validator = Validator::make(
+            $request->all(),
             $this->validationRules(),
             $this->validationMessages()
         );
 
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
         $service = Service::create($this->buildServicePayload($validated));
 
         return response()->json([
@@ -155,11 +165,20 @@ class ServiceApiController extends Controller
             ], 404);
         }
 
-        $validated = $request->validate(
+        $validator = Validator::make(
+            $request->all(),
             $this->validationRules(),
             $this->validationMessages()
         );
 
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
         $service->update($this->buildServicePayload($validated, $service));
 
         return response()->json([

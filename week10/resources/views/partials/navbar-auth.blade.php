@@ -1,51 +1,84 @@
 @php
     $authUser = session('shift_auth_user');
+    if (!$authUser && \Illuminate\Support\Facades\Auth::check()) {
+        $u = \Illuminate\Support\Facades\Auth::user();
+        $authUser = [
+            'id'    => $u->id,
+            'name'  => $u->name,
+            'email' => $u->email,
+            'phone' => $u->phone,
+            'role'  => $u->role ?: 'pelanggan',
+        ];
+    }
     if (!$authUser && session('shift_admin_logged_in')) {
         $authUser = [
+            'id'    => 999,
             'name'  => 'Administrator SHIFT',
             'email' => session('shift_admin_email', 'admin@shift.id'),
+            'phone' => '0811-122-3344',
             'role'  => 'admin',
+        ];
+    }
+
+    $syncPayload = null;
+    if ($authUser) {
+        $safeId = !empty($authUser['id']) ? $authUser['id'] : 999;
+        $roleVal = strtolower((string) ($authUser['role'] ?? 'pelanggan'));
+        $syncPayload = [
+            'id'           => $safeId,
+            'name'         => $authUser['name'] ?? 'Pelanggan SHIFT',
+            'nama_lengkap' => $authUser['name'] ?? 'Pelanggan SHIFT',
+            'email'        => $authUser['email'] ?? '',
+            'phone'        => $authUser['phone'] ?? '0812-3456-7890',
+            'nomor_hp'     => $authUser['phone'] ?? '0812-3456-7890',
+            'role'         => $roleVal === 'mitra' ? 'mitra_driver' : $roleVal,
+            'laravel_role' => $roleVal,
+            'isLoggedIn'   => true,
         ];
     }
 @endphp
 
 @if ($authUser)
-  <!-- SUDAH LOGIN: Tampilkan Nama Pengguna, Akses Cepat Dashboard Peran, & Tombol Logout -->
-  <div class="flex items-center gap-2">
-    @if (($authUser['role'] ?? '') === 'admin')
-      <a href="{{ url('/admin/services') }}" class="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container text-xs sm:text-sm font-extrabold shadow-sm transition-all">
-        <span class="material-symbols-outlined text-[18px]">admin_panel_settings</span>
-        <span>Panel Admin</span>
-      </a>
-    @elseif (($authUser['role'] ?? '') === 'mitra')
-      <a href="{{ asset('mitra-portal.html') }}" class="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container text-xs sm:text-sm font-extrabold shadow-sm transition-all">
-        <span class="material-symbols-outlined text-[18px]">engineering</span>
-        <span>Portal Mitra</span>
-      </a>
-    @else
-      <a href="{{ asset('history.html') }}" class="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-primary-fixed/60 hover:bg-primary-fixed text-primary text-xs sm:text-sm font-bold transition-all">
-        <span class="material-symbols-outlined text-[18px]">receipt_long</span>
-        <span>Pesanan Saya</span>
-      </a>
-    @endif
-
-    <!-- Badge Nama Pengguna -->
-    <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low border border-slate-200/80">
-      <div class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center text-[11px] font-extrabold">
-        {{ strtoupper(substr($authUser['name'] ?? 'U', 0, 1)) }}
+  <!-- SUDAH LOGIN: Tampilkan HANYA Badge Profil Pengguna yang Mengarah ke /profile (Tanpa Tombol Logout di Navbar) -->
+  <div class="flex items-center">
+    <a href="{{ route('profile') }}"
+       class="group flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full bg-surface-container-low hover:bg-primary-fixed/70 border border-slate-200/90 hover:border-primary/40 shadow-sm transition-all cursor-pointer"
+       title="Buka Profil Akun ({{ $authUser['name'] }})">
+      <div class="w-7 h-7 rounded-full bg-primary group-hover:bg-primary-container text-on-primary flex items-center justify-center text-xs font-extrabold shadow-sm transition-colors">
+        {{ strtoupper(substr(trim($authUser['name'] ?? 'U'), 0, 1)) }}
       </div>
-      <span class="text-xs font-extrabold text-on-surface max-w-[130px] truncate">{{ $authUser['name'] }}</span>
-    </div>
-
-    <!-- Tombol Logout -->
-    <form action="{{ route('logout') }}" method="POST" class="inline">
-      @csrf
-      <button type="submit" class="flex items-center gap-1 px-3.5 py-2 rounded-full bg-error-container/70 hover:bg-error hover:text-white text-error text-xs sm:text-sm font-bold transition-all cursor-pointer" title="Keluar dari Akun">
-        <span class="material-symbols-outlined text-[17px]">logout</span>
-        <span>Logout</span>
-      </button>
-    </form>
+      <span class="text-xs sm:text-sm font-extrabold text-on-surface group-hover:text-primary max-w-[140px] truncate transition-colors">
+        {{ $authUser['name'] }}
+      </span>
+    </a>
   </div>
+
+  <script>
+    (function() {
+      var laravelUser = @json($syncPayload);
+      window.__SHIFT_AUTH_USER__ = laravelUser;
+      try {
+        var jsonStr = JSON.stringify(laravelUser);
+        sessionStorage.setItem('shift_logged_in_user', jsonStr);
+        localStorage.setItem('shift_logged_in_user', jsonStr);
+        sessionStorage.setItem('shift_user', jsonStr);
+        localStorage.setItem('shift_user', jsonStr);
+
+        var rawState = localStorage.getItem('shift_app_state_v2');
+        var st = rawState ? JSON.parse(rawState) : {};
+        st.user = Object.assign({}, st.user || {}, {
+          id: laravelUser.id,
+          name: laravelUser.name,
+          email: laravelUser.email,
+          phone: laravelUser.phone,
+          role: laravelUser.role,
+          isMitra: laravelUser.laravel_role === 'mitra',
+          isLoggedIn: true
+        });
+        localStorage.setItem('shift_app_state_v2', JSON.stringify(st));
+      } catch (e) {}
+    })();
+  </script>
 @else
   <!-- BELUM LOGIN: Tampilkan Tombol Sign In & Sign Up -->
   <div class="flex items-center gap-2">
@@ -58,5 +91,25 @@
       <span>Sign Up</span>
     </a>
   </div>
-@endif
 
+  <script>
+    (function() {
+      window.__SHIFT_AUTH_USER__ = null;
+      try {
+        sessionStorage.removeItem('shift_logged_in_user');
+        localStorage.removeItem('shift_logged_in_user');
+        sessionStorage.removeItem('shift_user');
+        localStorage.removeItem('shift_user');
+
+        var rawState = localStorage.getItem('shift_app_state_v2');
+        if (rawState) {
+          var st = JSON.parse(rawState);
+          if (st && st.user) {
+            st.user.isLoggedIn = false;
+            localStorage.setItem('shift_app_state_v2', JSON.stringify(st));
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+@endif
