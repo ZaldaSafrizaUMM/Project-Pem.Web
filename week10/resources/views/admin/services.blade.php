@@ -72,7 +72,8 @@
         @endif
       </div>
 
-      <form action="{{ $editingService ? route('admin.services.update', $editingService->id) : route('admin.services.store') }}" method="POST" class="grid grid-cols-1 md:grid-cols-12 gap-4">
+      {{-- // WEEK 10 - TASK 02: Form Tambah & Edit Layanan dengan Validasi, old(), dan Pesan Error --}}
+      <form action="{{ $editingService ? route('admin.services.update', $editingService->id) : route('admin.services.store') }}" method="POST" novalidate class="grid grid-cols-1 md:grid-cols-12 gap-4">
         @csrf
         @if ($editingService)
           @method('PUT')
@@ -85,11 +86,16 @@
             type="text"
             id="inputNama"
             name="nama"
-            required
             value="{{ old('nama', $editingService ? $editingService->nama : '') }}"
             placeholder="Contoh: Jasa Pindahan Kos & Apartemen VIP"
-            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border border-slate-200 focus:border-primary focus:bg-white focus:outline-none text-xs sm:text-sm font-semibold text-on-surface"
+            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border @error('nama') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 focus:border-primary focus:bg-white @enderror focus:outline-none text-xs sm:text-sm font-semibold text-on-surface transition-all"
           />
+          @error('nama')
+            <span class="text-[11px] sm:text-xs font-bold text-error flex items-center gap-1 mt-0.5">
+              <span class="material-symbols-outlined text-[15px]">error</span>
+              <span>{{ $message }}</span>
+            </span>
+          @enderror
         </div>
 
         <!-- Kategori -->
@@ -101,11 +107,17 @@
           <select
             id="inputKategori"
             name="kategori"
-            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border border-slate-200 focus:border-primary focus:bg-white focus:outline-none text-xs sm:text-sm font-semibold text-on-surface"
+            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border @error('kategori') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 focus:border-primary focus:bg-white @enderror focus:outline-none text-xs sm:text-sm font-semibold text-on-surface transition-all"
           >
             <option value="moving" {{ $currentKat === 'moving' ? 'selected' : '' }}>Pindahan &amp; Armada</option>
             <option value="cleaning" {{ $currentKat === 'cleaning' ? 'selected' : '' }}>Deep Cleaning &amp; Sanitasi</option>
           </select>
+          @error('kategori')
+            <span class="text-[11px] sm:text-xs font-bold text-error flex items-center gap-1 mt-0.5">
+              <span class="material-symbols-outlined text-[15px]">error</span>
+              <span>{{ $message }}</span>
+            </span>
+          @enderror
         </div>
 
         <!-- Harga Dasar -->
@@ -118,8 +130,14 @@
             min="0"
             step="1000"
             value="{{ old('harga', $editingService ? $editingService->harga : '65000') }}"
-            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border border-slate-200 focus:border-primary focus:bg-white focus:outline-none text-xs sm:text-sm font-semibold text-on-surface"
+            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border @error('harga') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 focus:border-primary focus:bg-white @enderror focus:outline-none text-xs sm:text-sm font-semibold text-on-surface transition-all"
           />
+          @error('harga')
+            <span class="text-[11px] sm:text-xs font-bold text-error flex items-center gap-1 mt-0.5">
+              <span class="material-symbols-outlined text-[15px]">error</span>
+              <span>{{ $message }}</span>
+            </span>
+          @enderror
         </div>
 
         <!-- Ikon -->
@@ -131,7 +149,7 @@
           <select
             id="inputIkon"
             name="ikon"
-            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border border-slate-200 focus:border-primary focus:bg-white focus:outline-none text-xs sm:text-sm font-semibold text-on-surface"
+            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border @error('ikon') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 focus:border-primary focus:bg-white @enderror focus:outline-none text-xs sm:text-sm font-semibold text-on-surface transition-all"
           >
             <option value="local_shipping" {{ $currentIcon === 'local_shipping' ? 'selected' : '' }}>🚚 Armada Pick-Up</option>
             <option value="cleaning_services" {{ $currentIcon === 'cleaning_services' ? 'selected' : '' }}>🧹 Deep Cleaning</option>
@@ -140,6 +158,12 @@
             <option value="inventory_2" {{ $currentIcon === 'inventory_2' ? 'selected' : '' }}>📦 Paket Lengkap</option>
             <option value="pest_control" {{ $currentIcon === 'pest_control' ? 'selected' : '' }}>🛡️ Sanitasi &amp; Hama</option>
           </select>
+          @error('ikon')
+            <span class="text-[11px] sm:text-xs font-bold text-error flex items-center gap-1 mt-0.5">
+              <span class="material-symbols-outlined text-[15px]">error</span>
+              <span>{{ $message }}</span>
+            </span>
+          @enderror
         </div>
 
         <!-- Deskripsi Layanan -->
@@ -149,10 +173,15 @@
             id="inputDeskripsi"
             name="deskripsi"
             rows="2"
-            required
             placeholder="Tuliskan deskripsi lengkap cakupan layanan SHIFT..."
-            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border border-slate-200 focus:border-primary focus:bg-white focus:outline-none text-xs sm:text-sm font-medium text-on-surface"
+            class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low/70 border @error('deskripsi') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 focus:border-primary focus:bg-white @enderror focus:outline-none text-xs sm:text-sm font-medium text-on-surface transition-all"
           >{{ old('deskripsi', $editingService ? $editingService->deskripsi : '') }}</textarea>
+          @error('deskripsi')
+            <span class="text-[11px] sm:text-xs font-bold text-error flex items-center gap-1 mt-0.5">
+              <span class="material-symbols-outlined text-[15px]">error</span>
+              <span>{{ $message }}</span>
+            </span>
+          @enderror
         </div>
 
         <!-- Badge & Submit -->
@@ -165,8 +194,14 @@
               name="badge"
               value="{{ old('badge', $editingService ? $editingService->badge : 'Armada Siap 24/7') }}"
               placeholder="Contoh: Armada Siap 24/7"
-              class="w-full px-4 py-2 rounded-2xl bg-surface-container-low/70 border border-slate-200 focus:border-primary focus:bg-white focus:outline-none text-xs sm:text-sm font-semibold text-on-surface"
+              class="w-full px-4 py-2 rounded-2xl bg-surface-container-low/70 border @error('badge') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 focus:border-primary focus:bg-white @enderror focus:outline-none text-xs sm:text-sm font-semibold text-on-surface transition-all"
             />
+            @error('badge')
+              <span class="text-[11px] sm:text-xs font-bold text-error flex items-center gap-1 mt-0.5">
+                <span class="material-symbols-outlined text-[15px]">error</span>
+                <span>{{ $message }}</span>
+              </span>
+            @enderror
           </div>
 
           <button

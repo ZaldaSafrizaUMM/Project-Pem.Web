@@ -32,11 +32,13 @@
            id="nama"
            name="nama"
            value="{{ old('nama', $isEdit ? $service->nama : '') }}"
-           required
            placeholder="Contoh: Jasa Pindahan Apartemen Express"
-           class="w-full px-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('nama') border-error @else border-slate-200 @enderror text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"/>
+           class="w-full px-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('nama') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 @enderror text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"/>
     @error('nama')
-      <span class="text-xs font-semibold text-error">{{ $message }}</span>
+      <span class="text-xs font-semibold text-error flex items-center gap-1 mt-0.5">
+        <span class="material-symbols-outlined text-[15px]">error</span>
+        <span>{{ $message }}</span>
+      </span>
     @enderror
   </div>
 
@@ -47,13 +49,15 @@
     </label>
     <select id="kategori"
             name="kategori"
-            required
-            class="w-full px-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('kategori') border-error @else border-slate-200 @enderror text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+            class="w-full px-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('kategori') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 @enderror text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all">
       <option value="moving" {{ $selectedKategori === 'moving' ? 'selected' : '' }}>Pindahan &amp; Logistik (moving)</option>
       <option value="cleaning" {{ $selectedKategori === 'cleaning' ? 'selected' : '' }}>Deep Cleaning &amp; Sanitasi (cleaning)</option>
     </select>
     @error('kategori')
-      <span class="text-xs font-semibold text-error">{{ $message }}</span>
+      <span class="text-xs font-semibold text-error flex items-center gap-1 mt-0.5">
+        <span class="material-symbols-outlined text-[15px]">error</span>
+        <span>{{ $message }}</span>
+      </span>
     @enderror
   </div>
 
@@ -84,12 +88,14 @@
              min="0"
              step="1000"
              value="{{ old('harga', $isEdit ? $service->harga : 50000) }}"
-             required
              placeholder="50000"
-             class="w-full pl-11 pr-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('harga') border-error @else border-slate-200 @enderror text-sm font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"/>
+             class="w-full pl-11 pr-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('harga') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 @enderror text-sm font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"/>
     </div>
     @error('harga')
-      <span class="text-xs font-semibold text-error">{{ $message }}</span>
+      <span class="text-xs font-semibold text-error flex items-center gap-1 mt-0.5">
+        <span class="material-symbols-outlined text-[15px]">error</span>
+        <span>{{ $message }}</span>
+      </span>
     @enderror
   </div>
 
@@ -103,7 +109,13 @@
            name="badge"
            value="{{ old('badge', $isEdit ? $service->badge : '') }}"
            placeholder="Contoh: Armada Siap 24/7 atau Populer"
-           class="w-full px-4 py-3 rounded-2xl bg-surface-container-low/70 border border-slate-200 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"/>
+           class="w-full px-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('badge') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 @enderror text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"/>
+    @error('badge')
+      <span class="text-xs font-semibold text-error flex items-center gap-1 mt-0.5">
+        <span class="material-symbols-outlined text-[15px]">error</span>
+        <span>{{ $message }}</span>
+      </span>
+    @enderror
   </div>
 
   <!-- Pilihan Ikon Material Symbols + Preview -->
@@ -118,12 +130,18 @@
       <select id="ikon"
               name="ikon"
               onchange="document.getElementById('iconPreview').textContent = this.value;"
-              class="flex-1 px-4 py-3 rounded-2xl bg-surface-container-low/70 border border-slate-200 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+              class="flex-1 px-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('ikon') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 @enderror text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all">
         @foreach ($icons as $iconKey => $iconLabel)
           <option value="{{ $iconKey }}" {{ $selectedIkon === $iconKey ? 'selected' : '' }}>{{ $iconLabel }}</option>
         @endforeach
       </select>
     </div>
+    @error('ikon')
+      <span class="text-xs font-semibold text-error flex items-center gap-1 mt-0.5">
+        <span class="material-symbols-outlined text-[15px]">error</span>
+        <span>{{ $message }}</span>
+      </span>
+    @enderror
   </div>
 
   <!-- Deskripsi Layanan -->
@@ -134,11 +152,13 @@
     <textarea id="deskripsi"
               name="deskripsi"
               rows="4"
-              required
               placeholder="Jelaskan cakupan layanan, armada atau alat sanitasi yang digunakan, serta keunggulannya..."
-              class="w-full px-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('deskripsi') border-error @else border-slate-200 @enderror text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary leading-relaxed">{{ old('deskripsi', $isEdit ? $service->deskripsi : '') }}</textarea>
+              class="w-full px-4 py-3 rounded-2xl bg-surface-container-low/70 border @error('deskripsi') border-error ring-2 ring-error/30 bg-error-container/10 @else border-slate-200 @enderror text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary leading-relaxed transition-all">{{ old('deskripsi', $isEdit ? $service->deskripsi : '') }}</textarea>
     @error('deskripsi')
-      <span class="text-xs font-semibold text-error">{{ $message }}</span>
+      <span class="text-xs font-semibold text-error flex items-center gap-1 mt-0.5">
+        <span class="material-symbols-outlined text-[15px]">error</span>
+        <span>{{ $message }}</span>
+      </span>
     @enderror
   </div>
 

@@ -25,11 +25,49 @@ class ServiceController extends Controller
     private function ensureAdminAuthenticated()
     {
         if (!session('shift_admin_logged_in')) {
-            return redirect('/login')
+            return redirect('/admin/login')
                 ->with('error', 'Silakan Sign In menggunakan akun Administrator untuk mengakses Command Center.');
         }
 
         return null;
+    }
+
+    /**
+     * Aturan validasi input layanan SHIFT.
+     * // WEEK 10 - TASK 02: Add Request & Validation (nama max:100, deskripsi required, harga numeric min:0)
+     */
+    private function serviceValidationRules(): array
+    {
+        return [
+            'nama'           => 'required|string|max:100',
+            'deskripsi'      => 'required|string',
+            'kategori'       => 'nullable|string|in:moving,cleaning',
+            'kategori_label' => 'nullable|string|max:100',
+            'harga'          => 'nullable|numeric|min:0',
+            'ikon'           => 'nullable|string|max:60',
+            'badge'          => 'nullable|string|max:60',
+            'fitur'          => 'nullable|string',
+        ];
+    }
+
+    /**
+     * Pesan error validasi dalam bahasa Indonesia yang rapi dan informatif.
+     * // WEEK 10 - TASK 02: Pesan error validasi kustom bahasa Indonesia
+     */
+    private function serviceValidationMessages(): array
+    {
+        return [
+            'nama.required'      => 'Nama layanan wajib diisi.',
+            'nama.string'        => 'Nama layanan harus berupa teks.',
+            'nama.max'           => 'Nama layanan maksimal 100 karakter.',
+            'deskripsi.required' => 'Deskripsi layanan wajib diisi.',
+            'deskripsi.string'   => 'Deskripsi layanan harus berupa teks.',
+            'kategori.in'        => 'Kategori layanan harus berupa moving atau cleaning.',
+            'harga.numeric'      => 'Tarif layanan harus berupa angka.',
+            'harga.min'          => 'Tarif layanan tidak boleh bernilai negatif (minimal 0).',
+            'ikon.max'           => 'Nama ikon maksimal 60 karakter.',
+            'badge.max'          => 'Label badge maksimal 60 karakter.',
+        ];
     }
 
     /**
@@ -127,6 +165,7 @@ class ServiceController extends Controller
 
     // =========================================================================
     // WEEK 10 - TASK 01: store(Request $request) — CREATE (Menyimpan layanan baru)
+    // WEEK 10 - TASK 02: Request Validation (nama max:100, deskripsi required, harga numeric min:0)
     // =========================================================================
     public function store(Request $request)
     {
@@ -134,14 +173,11 @@ class ServiceController extends Controller
             return $redirect;
         }
 
-        $validated = $request->validate([
-            'nama'      => 'required|string|max:255',
-            'deskripsi' => 'required|string',
-            'kategori'  => 'nullable|string|in:moving,cleaning',
-            'harga'     => 'nullable|numeric|min:0',
-            'ikon'      => 'nullable|string|max:60',
-            'badge'     => 'nullable|string|max:60',
-        ]);
+        // WEEK 10 - TASK 02: Validasi input data layanan baru dengan pesan bahasa Indonesia
+        $validated = $request->validate(
+            $this->serviceValidationRules(),
+            $this->serviceValidationMessages()
+        );
 
         $kategori     = $validated['kategori'] ?? 'moving';
         $defaultLabel = ($kategori === 'cleaning') ? 'Deep Cleaning & Sanitasi' : 'Pindahan & Logistik';
@@ -152,10 +188,11 @@ class ServiceController extends Controller
             'nama'           => $validated['nama'],
             'deskripsi'      => $validated['deskripsi'],
             'kategori'       => $kategori,
-            'kategori_label' => $defaultLabel,
+            'kategori_label' => !empty($validated['kategori_label']) ? $validated['kategori_label'] : $defaultLabel,
             'harga'          => isset($validated['harga']) && $validated['harga'] !== '' ? (int) $validated['harga'] : 50000,
             'ikon'           => !empty($validated['ikon']) ? $validated['ikon'] : $defaultIcon,
             'badge'          => !empty($validated['badge']) ? $validated['badge'] : $defaultBadge,
+            'fitur'          => $validated['fitur'] ?? null,
         ]);
 
         return redirect()->route('admin.services.index')
@@ -189,6 +226,7 @@ class ServiceController extends Controller
 
     // =========================================================================
     // WEEK 10 - TASK 01: update(Request $request, $id) — UPDATE (Memperbarui layanan)
+    // WEEK 10 - TASK 02: Request Validation (nama max:100, deskripsi required, harga numeric min:0)
     // =========================================================================
     public function update(Request $request, $id)
     {
@@ -198,14 +236,11 @@ class ServiceController extends Controller
 
         $service = Service::findOrFail((int) $id);
 
-        $validated = $request->validate([
-            'nama'      => 'required|string|max:255',
-            'deskripsi' => 'required|string',
-            'kategori'  => 'nullable|string|in:moving,cleaning',
-            'harga'     => 'nullable|numeric|min:0',
-            'ikon'      => 'nullable|string|max:60',
-            'badge'     => 'nullable|string|max:60',
-        ]);
+        // WEEK 10 - TASK 02: Validasi input pembaruan data layanan dengan pesan bahasa Indonesia
+        $validated = $request->validate(
+            $this->serviceValidationRules(),
+            $this->serviceValidationMessages()
+        );
 
         $kategori     = $validated['kategori'] ?? $service->kategori ?? 'moving';
         $defaultLabel = ($kategori === 'cleaning') ? 'Deep Cleaning & Sanitasi' : 'Pindahan & Logistik';
@@ -216,10 +251,11 @@ class ServiceController extends Controller
             'nama'           => $validated['nama'],
             'deskripsi'      => $validated['deskripsi'],
             'kategori'       => $kategori,
-            'kategori_label' => $defaultLabel,
+            'kategori_label' => !empty($validated['kategori_label']) ? $validated['kategori_label'] : ($service->kategori_label ?: $defaultLabel),
             'harga'          => isset($validated['harga']) && $validated['harga'] !== '' ? (int) $validated['harga'] : (int) $service->harga,
-            'ikon'           => !empty($validated['ikon']) ? $validated['ikon'] : $defaultIcon,
-            'badge'          => !empty($validated['badge']) ? $validated['badge'] : $defaultBadge,
+            'ikon'           => !empty($validated['ikon']) ? $validated['ikon'] : ($service->ikon ?: $defaultIcon),
+            'badge'          => !empty($validated['badge']) ? $validated['badge'] : ($service->badge ?: $defaultBadge),
+            'fitur'          => array_key_exists('fitur', $validated) ? $validated['fitur'] : $service->fitur,
         ]);
 
         return redirect()->route('admin.services.index')
