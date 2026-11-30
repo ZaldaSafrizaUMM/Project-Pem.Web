@@ -2,8 +2,10 @@
 /*
  * =========================================================================
  * // WEEK 10 - TASK 03: BUILD RESTFUL API CONTROLLER (SHIFT PLATFORM)
+ * // WEEK 11 - TASK 02: PROTECT SERVICE API WITH JWT MIDDLEWARE (auth:api)
  * Menyediakan 5 endpoint CRUD RESTful API berbasis JSON untuk resource
  * layanan SHIFT menggunakan Eloquent Model Service.
+ * Seluruh endpoint kini diproteksi dengan middleware auth:api (JWT).
  * =========================================================================
  */
 
