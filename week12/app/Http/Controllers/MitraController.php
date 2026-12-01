@@ -4,9 +4,11 @@
  * IMPLEMENTASI WEEK 10 & WEEK 12 - MITRA REGISTRATION & PRIVATE FILE STORAGE
  * // WEEK 10 - TASK 01: Move CRUD & Mitra Logic into Controller & Routing
  * // WEEK 12 - TASK 02: Build File Upload & Private Storage (disk 'local')
- * Mengelola pendaftaran Mitra lengkap ('/daftar-mitra'), penyimpanan berkas
- * KTP & dokumen pendukung ke private storage ('storage/app/private'),
- * preview dokumen khusus Admin, dan penghapusan file fisik saat data dihapus.
+ * // WEEK 12 - TASK 03: File Validation (required|image|max:2048 & mimes)
+ * Mengelola pendaftaran Mitra lengkap ('/daftar-mitra'), validasi ketat berkas
+ * upload sebelum store(), penyimpanan berkas KTP & dokumen pendukung ke private
+ * storage ('storage/app/private'), preview dokumen khusus Admin, dan penghapusan
+ * file fisik saat data dihapus.
  * =========================================================================
  */
 
@@ -28,24 +30,14 @@ class MitraController extends Controller
 
     /**
      * // WEEK 12 - TASK 02: Build File Upload & Private Storage
-     * Menyimpan pendaftaran Mitra baru beserta unggahan KTP dan dokumen pendukung
-     * ke disk privat ('local' -> storage/app/private/dokumen-mitra) agar berkas
-     * sensitif tidak dapat diakses publik secara langsung tanpa login Admin.
+     * // WEEK 12 - TASK 03: File Validation sebelum proses store()
+     * Memvalidasi berkas KTP (wajib gambar, maks. 2048 KB) dan dokumen pendukung
+     * (opsional gambar/PDF, maks. 2048 KB) sebelum menyimpan pendaftaran Mitra
+     * ke disk privat ('local' -> storage/app/private/dokumen-mitra).
      */
     public function store(Request $request)
     {
-        $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'svg', 'pdf'];
-        $extRule = function ($attribute, $value, $fail) use ($allowedExts) {
-            if (!$value instanceof \Symfony\Component\HttpFoundation\File\UploadedFile) {
-                $fail("Berkas {$attribute} tidak valid.");
-                return;
-            }
-            $ext = strtolower($value->getClientOriginalExtension() ?: pathinfo($value->getClientOriginalName(), PATHINFO_EXTENSION));
-            if (!in_array($ext, $allowedExts, true)) {
-                $fail("Format berkas {$attribute} harus berupa JPG, PNG, WEBP, SVG, atau PDF.");
-            }
-        };
-
+        // WEEK 12 - TASK 03: Validasi file upload SEBELUM proses store() dijalankan
         $validated = $request->validate([
             'nama_lengkap'      => 'required|string|max:255',
             'no_hp'             => 'required|string|max:40',
@@ -53,9 +45,23 @@ class MitraController extends Controller
             'domisili'          => 'required|string|max:255',
             'bidang_keahlian'   => 'nullable|string|max:100',
             'armada'            => 'nullable|string|max:100',
-            'dokumen_ktp'       => ['required', $extRule],
-            'dokumen_pendukung' => ['nullable', $extRule],
+            'dokumen_ktp'       => 'required|image|max:2048',
+            'dokumen_pendukung' => 'nullable|mimes:jpg,jpeg,png,webp,pdf|max:2048',
             'catatan_pelamar'   => 'nullable|string|max:2000',
+        ], [
+            // WEEK 12 - TASK 03: Pesan error validasi bahasa Indonesia
+            'nama_lengkap.required'      => 'Nama lengkap wajib diisi.',
+            'no_hp.required'             => 'Nomor WhatsApp aktif wajib diisi.',
+            'email.required'             => 'Alamat email aktif wajib diisi.',
+            'email.email'                => 'Format alamat email tidak valid.',
+            'domisili.required'          => 'Area operasional / domisili wajib dipilih.',
+            'dokumen_ktp.required'       => 'Foto KTP wajib diunggah.',
+            'dokumen_ktp.image'          => 'Foto KTP harus berupa file gambar (JPG, PNG, WEBP).',
+            'dokumen_ktp.max'            => 'Ukuran file maksimal 2 MB (2048 KB).',
+            'dokumen_ktp.uploaded'       => 'Ukuran file maksimal 2 MB (2048 KB).',
+            'dokumen_pendukung.mimes'    => 'Dokumen pendukung harus berupa gambar atau PDF.',
+            'dokumen_pendukung.max'      => 'Ukuran file maksimal 2 MB (2048 KB).',
+            'dokumen_pendukung.uploaded' => 'Ukuran file maksimal 2 MB (2048 KB).',
         ]);
 
         // =========================================================================

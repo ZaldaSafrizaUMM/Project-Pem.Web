@@ -407,8 +407,8 @@
           <form id="driverFullRegistrationForm" method="POST" action="{{ route('mitra.store') }}" enctype="multipart/form-data" class="lg:col-span-8 flex flex-col gap-10">
             @csrf
             <input type="hidden" id="bidangKeahlianInput" name="bidang_keahlian" value="{{ old('bidang_keahlian', 'Kru Pindahan') }}"/>
-            <input type="hidden" id="subRoleInput" name="sub_role" value="driver"/>
-            <input type="hidden" id="kepemilikanInput" name="kepemilikan_armada" value="Milik Sendiri"/>
+            <input type="hidden" id="subRoleInput" name="sub_role" value="{{ old('sub_role', 'driver') }}"/>
+            <input type="hidden" id="kepemilikanInput" name="kepemilikan_armada" value="{{ old('kepemilikan_armada', 'Milik Sendiri') }}"/>
 
             <!-- SECTION 1: DATA DIRI & SPESIFIKASI ARMADA -->
             <div class="bg-surface-container-lowest/80 backdrop-blur-xl rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100">
@@ -470,11 +470,11 @@
                     <label for="driverSimType" class="block font-label-lg text-label-lg text-on-surface mb-2 font-semibold">Jenis SIM yang Dimiliki <span class="text-error">*</span></label>
                     <div class="relative">
                       <select id="driverSimType" name="jenis_sim" class="w-full bg-surface-container-low px-4 py-3.5 pl-11 rounded-2xl text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary shadow-inner appearance-none cursor-pointer border border-slate-200">
-                        <option value="SIM A" selected>SIM A Polos (Mobil Penumpang / Blind Van / Bak)</option>
-                        <option value="SIM A Umum">SIM A Umum</option>
-                        <option value="SIM B1">SIM B1 (Truk Engkel CDE)</option>
-                        <option value="SIM B1 Umum">SIM B1 Umum (Truk Engkel / Box Besar)</option>
-                        <option value="SIM C">SIM C (Motor Operasional)</option>
+                        <option value="SIM A" @selected(old('jenis_sim', 'SIM A') === 'SIM A')>SIM A Polos (Mobil Penumpang / Blind Van / Bak)</option>
+                        <option value="SIM A Umum" @selected(old('jenis_sim') === 'SIM A Umum')>SIM A Umum</option>
+                        <option value="SIM B1" @selected(old('jenis_sim') === 'SIM B1')>SIM B1 (Truk Engkel CDE)</option>
+                        <option value="SIM B1 Umum" @selected(old('jenis_sim') === 'SIM B1 Umum')>SIM B1 Umum (Truk Engkel / Box Besar)</option>
+                        <option value="SIM C" @selected(old('jenis_sim') === 'SIM C')>SIM C (Motor Operasional)</option>
                       </select>
                       <span class="material-symbols-outlined absolute left-3.5 top-3.5 text-on-surface-variant text-[20px]">card_membership</span>
                       <span class="material-symbols-outlined absolute right-3.5 top-3.5 text-on-surface-variant pointer-events-none">expand_more</span>
@@ -485,10 +485,10 @@
                     <label for="mitraCity" class="block font-label-lg text-label-lg text-on-surface mb-2 font-semibold">Area Operasional Utama <span class="text-error">*</span></label>
                     <div class="relative">
                       <select id="mitraCity" name="domisili" class="w-full bg-surface-container-low px-4 py-3.5 pl-11 rounded-2xl text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest outline-none border border-slate-200 cursor-pointer appearance-none">
-                        <option value="Jabodetabek Metro">Jabodetabek Metro (Jakarta, Bogor, Depok, Tangerang, Bekasi)</option>
-                        <option value="Sleman / D.I. Yogyakarta" selected>Sleman / D.I. Yogyakarta &amp; Jawa Tengah</option>
-                        <option value="Malang & Jawa Timur">Malang &amp; Jawa Timur</option>
-                        <option value="Bandung Raya">Bandung Raya</option>
+                        <option value="Jabodetabek Metro" @selected(old('domisili') === 'Jabodetabek Metro')>Jabodetabek Metro (Jakarta, Bogor, Depok, Tangerang, Bekasi)</option>
+                        <option value="Sleman / D.I. Yogyakarta" @selected(old('domisili', 'Sleman / D.I. Yogyakarta') === 'Sleman / D.I. Yogyakarta')>Sleman / D.I. Yogyakarta &amp; Jawa Tengah</option>
+                        <option value="Malang & Jawa Timur" @selected(old('domisili') === 'Malang & Jawa Timur')>Malang &amp; Jawa Timur</option>
+                        <option value="Bandung Raya" @selected(old('domisili') === 'Bandung Raya')>Bandung Raya</option>
                       </select>
                       <span class="material-symbols-outlined absolute left-3.5 top-3.5 text-on-surface-variant text-[20px]">location_on</span>
                       <span class="material-symbols-outlined absolute right-3.5 top-3.5 text-on-surface-variant pointer-events-none">expand_more</span>
@@ -499,10 +499,11 @@
                 <!-- Armada Selector Cards Grid -->
                 <div id="armadaSelectorGroup">
                   <label class="block font-label-lg text-label-lg text-on-surface mb-3 font-semibold">Tipe Armada yang Didaftarkan <span class="text-error">*</span></label>
+                  @php $selectedArmada = old('armada', 'Pick-Up Bak'); @endphp
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5" id="armada-selector">
                     
-                    <label class="armada-card cursor-pointer p-4 rounded-2xl bg-primary-fixed/30 shadow-sm flex items-start gap-3 transition-all border border-primary/20">
-                      <input checked class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="armada" type="radio" value="Pick-Up Bak"/>
+                    <label class="armada-card cursor-pointer p-4 rounded-2xl {{ $selectedArmada === 'Pick-Up Bak' ? 'bg-primary-fixed/30 shadow-sm border-primary/20' : 'bg-surface-container-low hover:bg-surface-container-high border-slate-200' }} flex items-start gap-3 transition-all border">
+                      <input @checked($selectedArmada === 'Pick-Up Bak') class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="armada" type="radio" value="Pick-Up Bak"/>
                       <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
                           <span class="font-label-lg text-label-lg text-on-surface font-bold">Pick-up Bak Terbuka</span>
@@ -512,8 +513,8 @@
                       </div>
                     </label>
 
-                    <label class="armada-card cursor-pointer p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container-high transition-all flex items-start gap-3 border border-slate-200">
-                      <input class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="armada" type="radio" value="Blind Van"/>
+                    <label class="armada-card cursor-pointer p-4 rounded-2xl {{ $selectedArmada === 'Blind Van' ? 'bg-primary-fixed/30 shadow-sm border-primary/20' : 'bg-surface-container-low hover:bg-surface-container-high border-slate-200' }} transition-all flex items-start gap-3 border">
+                      <input @checked($selectedArmada === 'Blind Van') class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="armada" type="radio" value="Blind Van"/>
                       <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
                           <span class="font-label-lg text-label-lg text-on-surface font-semibold">Blind Van Hemat</span>
@@ -523,8 +524,8 @@
                       </div>
                     </label>
 
-                    <label class="armada-card cursor-pointer p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container-high transition-all flex items-start gap-3 border border-slate-200">
-                      <input class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="armada" type="radio" value="Pick-Up Box"/>
+                    <label class="armada-card cursor-pointer p-4 rounded-2xl {{ $selectedArmada === 'Pick-Up Box' ? 'bg-primary-fixed/30 shadow-sm border-primary/20' : 'bg-surface-container-low hover:bg-surface-container-high border-slate-200' }} transition-all flex items-start gap-3 border">
+                      <input @checked($selectedArmada === 'Pick-Up Box') class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="armada" type="radio" value="Pick-Up Box"/>
                       <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
                           <span class="font-label-lg text-label-lg text-on-surface font-semibold">Pick-up Box Tertutup</span>
@@ -534,8 +535,8 @@
                       </div>
                     </label>
 
-                    <label class="armada-card cursor-pointer p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container-high transition-all flex items-start gap-3 border border-slate-200">
-                      <input class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="armada" type="radio" value="Truk Engkel"/>
+                    <label class="armada-card cursor-pointer p-4 rounded-2xl {{ $selectedArmada === 'Truk Engkel' ? 'bg-primary-fixed/30 shadow-sm border-primary/20' : 'bg-surface-container-low hover:bg-surface-container-high border-slate-200' }} transition-all flex items-start gap-3 border">
+                      <input @checked($selectedArmada === 'Truk Engkel') class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="armada" type="radio" value="Truk Engkel"/>
                       <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
                           <span class="font-label-lg text-label-lg text-on-surface font-semibold">Truk Engkel Box (CDE)</span>
@@ -596,9 +597,9 @@
                     <label for="helperLiftingCapacity" class="block font-label-lg text-label-lg text-on-surface mb-2 font-semibold">Kapasitas Angkat Beban Mandiri</label>
                     <div class="relative">
                       <select id="helperLiftingCapacity" name="kapasitas_angkat" class="w-full bg-surface-container-low px-4 py-3.5 pl-11 rounded-2xl text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary shadow-inner appearance-none cursor-pointer border border-slate-200">
-                        <option value="25-35 kg">25 - 35 kg (Standar Kardus &amp; Box Sedang)</option>
-                        <option value="35-50 kg" selected>35 - 50 kg (Furnitur Sedang, Mesin Cuci, Meja)</option>
-                        <option value=">50 kg">&gt; 50 kg (Lemari Jati, Kulkas 2 Pintu, Brankas)</option>
+                        <option value="25-35 kg" @selected(old('kapasitas_angkat') === '25-35 kg')>25 - 35 kg (Standar Kardus &amp; Box Sedang)</option>
+                        <option value="35-50 kg" @selected(old('kapasitas_angkat', '35-50 kg') === '35-50 kg')>35 - 50 kg (Furnitur Sedang, Mesin Cuci, Meja)</option>
+                        <option value=">50 kg" @selected(old('kapasitas_angkat') === '>50 kg')>&gt; 50 kg (Lemari Jati, Kulkas 2 Pintu, Brankas)</option>
                       </select>
                       <span class="material-symbols-outlined absolute left-3.5 top-3.5 text-on-surface-variant text-[20px]">sports_gymnastics</span>
                       <span class="material-symbols-outlined absolute right-3.5 top-3.5 text-on-surface-variant pointer-events-none">expand_more</span>
@@ -607,11 +608,15 @@
                 </div>
 
                 <!-- Cleaner Specialization & Equipment Group (Cleaner Only) -->
+                @php
+                  $oldCleanerSkills = old('keahlian_cleaner', old('_token') ? [] : ['Deep Clean Kos & Apartemen', 'Cuci Kasur Hidro-Vakum', 'Kerak Kamar Mandi & Porselen']);
+                  $oldPeralatan = old('peralatan', 'Starter Kit Mesin dari SHIFT');
+                @endphp
                 <div id="cleanerSkillsGroup" class="hidden space-y-4 pt-2 border-t border-slate-100">
                   <span class="block font-label-lg text-label-lg text-on-surface font-bold">Keahlian Spesifik Deep Clean (Pilih yang Dikuasai):</span>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-surface-container-high/40 hover:bg-surface-container-high/80 transition-all cursor-pointer border border-slate-200">
-                      <input name="keahlian_cleaner[]" checked class="mt-1 rounded text-primary focus:ring-0 w-4 h-4 accent-primary cursor-pointer" type="checkbox" value="Deep Clean Kos & Apartemen"/>
+                      <input name="keahlian_cleaner[]" @checked(in_array('Deep Clean Kos & Apartemen', (array) $oldCleanerSkills, true)) class="mt-1 rounded text-primary focus:ring-0 w-4 h-4 accent-primary cursor-pointer" type="checkbox" value="Deep Clean Kos & Apartemen"/>
                       <div class="flex flex-col">
                         <span class="font-label-lg text-label-lg text-on-surface font-bold">Deep Clean Kos &amp; Apartemen</span>
                         <span class="font-body-sm text-body-sm text-on-surface-variant">Sanitasi perabot, debu furnitur, kaca balkon, dan area sela lemari.</span>
@@ -619,7 +624,7 @@
                     </label>
 
                     <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-surface-container-high/40 hover:bg-surface-container-high/80 transition-all cursor-pointer border border-slate-200">
-                      <input name="keahlian_cleaner[]" checked class="mt-1 rounded text-primary focus:ring-0 w-4 h-4 accent-primary cursor-pointer" type="checkbox" value="Cuci Kasur Hidro-Vakum"/>
+                      <input name="keahlian_cleaner[]" @checked(in_array('Cuci Kasur Hidro-Vakum', (array) $oldCleanerSkills, true)) class="mt-1 rounded text-primary focus:ring-0 w-4 h-4 accent-primary cursor-pointer" type="checkbox" value="Cuci Kasur Hidro-Vakum"/>
                       <div class="flex flex-col">
                         <span class="font-label-lg text-label-lg text-on-surface font-bold">Cuci Kasur Hidro-Vakum &amp; Tungau</span>
                         <span class="font-body-sm text-body-sm text-on-surface-variant">Hydro-cleaning matras, sofa kain, gordyn, dan sterilisasi UV-C.</span>
@@ -627,7 +632,7 @@
                     </label>
 
                     <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-surface-container-high/40 hover:bg-surface-container-high/80 transition-all cursor-pointer border border-slate-200">
-                      <input name="keahlian_cleaner[]" checked class="mt-1 rounded text-primary focus:ring-0 w-4 h-4 accent-primary cursor-pointer" type="checkbox" value="Kerak Kamar Mandi & Porselen"/>
+                      <input name="keahlian_cleaner[]" @checked(in_array('Kerak Kamar Mandi & Porselen', (array) $oldCleanerSkills, true)) class="mt-1 rounded text-primary focus:ring-0 w-4 h-4 accent-primary cursor-pointer" type="checkbox" value="Kerak Kamar Mandi & Porselen"/>
                       <div class="flex flex-col">
                         <span class="font-label-lg text-label-lg text-on-surface font-bold">Kerak Kamar Mandi &amp; Porselen</span>
                         <span class="font-body-sm text-body-sm text-on-surface-variant">Penghilangan lumut membandel, noda kalsium, kloset &amp; shower box.</span>
@@ -635,7 +640,7 @@
                     </label>
 
                     <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-surface-container-low/60 hover:bg-surface-container-high/60 transition-all cursor-pointer border border-slate-200">
-                      <input name="keahlian_cleaner[]" class="mt-1 rounded text-primary focus:ring-0 w-4 h-4 accent-primary cursor-pointer" type="checkbox" value="Pembersihan Pasca Renovasi"/>
+                      <input name="keahlian_cleaner[]" @checked(in_array('Pembersihan Pasca Renovasi', (array) $oldCleanerSkills, true)) class="mt-1 rounded text-primary focus:ring-0 w-4 h-4 accent-primary cursor-pointer" type="checkbox" value="Pembersihan Pasca Renovasi"/>
                       <div class="flex flex-col">
                         <span class="font-label-lg text-label-lg text-on-surface font-bold">Pembersihan Pasca Renovasi &amp; Cat</span>
                         <span class="font-body-sm text-body-sm text-on-surface-variant">Pengikisan sisa semen, cipratan cat dinding, dan debu gypsum.</span>
@@ -648,14 +653,14 @@
                   <span class="block font-label-lg text-label-lg text-on-surface font-bold">Ketersediaan Mesin &amp; Peralatan:</span>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label class="p-4 rounded-2xl bg-surface-container-high/50 flex items-start gap-3 cursor-pointer hover:bg-surface-container-high transition-all border border-slate-200">
-                      <input class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="peralatan" type="radio" value="Punya Alat Sendiri"/>
+                      <input @checked($oldPeralatan === 'Punya Alat Sendiri') class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="peralatan" type="radio" value="Punya Alat Sendiri"/>
                       <div class="flex flex-col">
                         <span class="font-label-lg text-label-lg text-on-surface font-bold">Punya Alat Sendiri</span>
                         <span class="font-body-sm text-body-sm text-on-surface-variant">Memiliki vakum basah/kering industri, steamer uap, atau polisher mini.</span>
                       </div>
                     </label>
                     <label class="p-4 rounded-2xl bg-primary/10 flex items-start gap-3 cursor-pointer transition-all border border-primary/20">
-                      <input checked class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="peralatan" type="radio" value="Starter Kit Mesin dari SHIFT"/>
+                      <input @checked($oldPeralatan === 'Starter Kit Mesin dari SHIFT') class="mt-1 accent-primary w-4 h-4 cursor-pointer" name="peralatan" type="radio" value="Starter Kit Mesin dari SHIFT"/>
                       <div class="flex flex-col">
                         <span class="font-label-lg text-label-lg text-primary font-bold">Starter Kit Mesin dari SHIFT</span>
                         <span class="font-body-sm text-body-sm text-on-surface-variant">Memerlukan peminjaman Hydro-vacuum dan paket chemical resmi.</span>
@@ -682,7 +687,7 @@
                   </div>
                   <div>
                     <h2 class="font-headline-md text-headline-md text-on-surface font-extrabold">Unggah Berkas Legalitas &amp; Foto Mobil</h2>
-                    <p class="font-body-sm text-body-sm text-on-surface-variant">Format JPG/PNG/WEBP/PDF maks. 5MB per berkas. Foto harus tajam &amp; jelas.</p>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant">KTP wajib gambar (JPG/PNG/WEBP) &amp; dokumen pendukung (JPG/PNG/WEBP/PDF), maks. 2 MB (2048 KB) per berkas.</p>
                   </div>
                 </div>
                 <span class="hidden sm:inline-flex px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold uppercase">Bagian 02/02</span>
@@ -691,31 +696,39 @@
               <div class="space-y-6">
                 
                 <!-- Item 1: KTP Elektronik Asli (Wajib) -->
-                <div class="p-5 rounded-2xl bg-surface-container-low/70 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-200">
-                  <div class="flex items-start gap-4">
-                    <div class="w-12 h-12 rounded-2xl bg-surface-container-highest flex items-center justify-center text-primary shrink-0 font-bold">
-                      <span class="material-symbols-outlined text-[24px]">id_card</span>
-                    </div>
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <span id="doc1Label" class="font-headline-sm text-headline-sm text-on-surface font-bold">1. KTP Elektronik Asli</span>
-                        <span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold">Wajib</span>
+                <div class="p-5 rounded-2xl bg-surface-container-low/70 flex flex-col gap-3 border {{ $errors->has('dokumen_ktp') ? 'border-red-400 bg-red-50/40' : 'border-slate-200' }}">
+                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-start gap-4">
+                      <div class="w-12 h-12 rounded-2xl bg-surface-container-highest flex items-center justify-center text-primary shrink-0 font-bold">
+                        <span class="material-symbols-outlined text-[24px]">id_card</span>
                       </div>
-                      <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Sisi depan terlihat jelas, NIK tidak blur, tidak terpotong sudutnya.</p>
-                      <span id="ktpStatus" class="inline-block font-label-sm text-label-sm text-slate-500 bg-slate-100 px-2 py-0.5 rounded font-bold mt-1">Belum Diunggah</span>
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span id="doc1Label" class="font-headline-sm text-headline-sm text-on-surface font-bold">1. KTP Elektronik Asli</span>
+                          <span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-bold">Wajib</span>
+                        </div>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Sisi depan terlihat jelas (JPG, PNG, WEBP maks. 2 MB), NIK tidak blur, tidak terpotong sudutnya.</p>
+                        <span id="ktpStatus" class="inline-block font-label-sm text-label-sm text-slate-500 bg-slate-100 px-2 py-0.5 rounded font-bold mt-1">Belum Diunggah</span>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 self-end md:self-center shrink-0">
+                      <label class="cursor-pointer px-5 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5 shadow-sm">
+                        <span class="material-symbols-outlined text-[18px]">upload_file</span>
+                        <span>Pilih KTP</span>
+                        <input id="fileKtp" name="dokumen_ktp" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden" onchange="updateUploadBadge(this, 'ktpStatus')"/>
+                      </label>
                     </div>
                   </div>
-                  <div class="flex items-center gap-2 self-end md:self-center shrink-0">
-                    <label class="cursor-pointer px-5 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5 shadow-sm">
-                      <span class="material-symbols-outlined text-[18px]">upload_file</span>
-                      <span>Pilih KTP</span>
-                      <input id="fileKtp" name="dokumen_ktp" required type="file" accept=".jpg,.jpeg,.png,.webp,.svg,.pdf" class="hidden" onchange="updateUploadBadge(this, 'ktpStatus')"/>
-                    </label>
-                  </div>
+                  @error('dokumen_ktp')
+                    <p class="text-red-600 text-xs sm:text-sm font-semibold flex items-center gap-1.5 mt-1">
+                      <span class="material-symbols-outlined text-[16px]">error</span>
+                      <span>{{ $message }}</span>
+                    </p>
+                  @enderror
                 </div>
 
                 <!-- Item 2: SIM Pengemudi Aktif (Driver Only) -->
-                <div id="simUploadBox" class="p-5 rounded-2xl bg-surface-container-low/70 flex flex-col gap-4 border border-slate-200">
+                <div id="simUploadBox" class="p-5 rounded-2xl bg-surface-container-low/70 flex flex-col gap-4 border {{ $errors->has('dokumen_pendukung') ? 'border-red-400 bg-red-50/40' : 'border-slate-200' }}">
                   <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div class="flex items-start gap-4">
                       <div class="w-12 h-12 rounded-2xl bg-surface-container-highest flex items-center justify-center text-primary shrink-0 font-bold">
@@ -726,7 +739,7 @@
                           <span id="doc3Label" class="font-headline-sm text-headline-sm text-on-surface font-bold">2. SIM Pengemudi Aktif (SIM A/B1)</span>
                           <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold">Dokumen Pendukung</span>
                         </div>
-                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Unggah foto fisik tampak depan beresolusi tajam.</p>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Unggah foto fisik atau dokumen PDF (JPG, PNG, WEBP, PDF maks. 2 MB).</p>
                         <span id="simStatus" class="inline-block font-label-sm text-label-sm text-slate-500 bg-slate-100 px-2 py-0.5 rounded font-bold mt-1">Belum Diunggah</span>
                       </div>
                     </div>
@@ -734,10 +747,16 @@
                       <label class="cursor-pointer px-5 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5 shadow-sm">
                         <span class="material-symbols-outlined text-[18px]">upload_file</span>
                         <span>Unggah Foto SIM</span>
-                        <input id="fileSim" name="dokumen_pendukung" type="file" accept=".jpg,.jpeg,.png,.webp,.svg,.pdf" class="hidden" onchange="updateUploadBadge(this, 'simStatus')"/>
+                        <input id="fileSim" name="dokumen_pendukung" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" class="hidden" onchange="updateUploadBadge(this, 'simStatus')"/>
                       </label>
                     </div>
                   </div>
+                  @error('dokumen_pendukung')
+                    <p class="text-red-600 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                      <span class="material-symbols-outlined text-[16px]">error</span>
+                      <span>{{ $message }}</span>
+                    </p>
+                  @enderror
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                     <div>
                       <span class="block font-label-sm text-label-sm text-on-surface-variant mb-1 font-semibold uppercase">Nomor Seri SIM</span>
@@ -1359,6 +1378,28 @@
       badge.textContent = '✓ Siap Diunggah: ' + file.name + ' (' + sizeKb + ' KB)';
       badge.className = 'inline-block font-label-sm text-label-sm text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full font-bold mt-1';
     }
+
+    // Pulihkan tab spesialisasi & status kepemilikan dari nilai old() setelah redirect validasi
+    document.addEventListener('DOMContentLoaded', () => {
+      const savedSubRole = document.getElementById('subRoleInput')?.value;
+      if (savedSubRole && savedSubRole !== 'driver') {
+        switchRoleTabInForm(savedSubRole);
+      }
+
+      const savedOwnership = document.getElementById('kepemilikanInput')?.value;
+      if (savedOwnership) {
+        document.querySelectorAll('.ownership-btn').forEach(btn => {
+          const val = btn.getAttribute('data-val') || btn.textContent.trim();
+          if (val === savedOwnership) {
+            btn.classList.add('bg-primary', 'text-on-primary', 'shadow-sm');
+            btn.classList.remove('bg-surface-container-low', 'text-on-surface-variant');
+          } else {
+            btn.classList.remove('bg-primary', 'text-on-primary', 'shadow-sm');
+            btn.classList.add('bg-surface-container-low', 'text-on-surface-variant');
+          }
+        });
+      }
+    });
   </script>
 </body>
 </html>
