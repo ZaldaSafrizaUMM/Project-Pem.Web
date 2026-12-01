@@ -85,13 +85,27 @@ Route::delete('/services/{id}', [ServiceController::class, 'destroy'])->name('se
 // =========================================================================
 // 5. PANEL ADMIN COMMAND CENTER: VERIFIKASI MITRA ('/admin/mitra') — MitraController
 // // WEEK 12 - TASK 02: Private Document Access & File Deletion Cleanup
+// // WEEK 12 - TASK 04: Display & Secure Admin File Access (Middleware admin.auth)
 // =========================================================================
-Route::get('/admin/mitra', [MitraController::class, 'adminIndex'])->name('admin.mitra.index');
-Route::get('/admin/mitra/{id}/document/{type}', [MitraController::class, 'showDocument'])
-    ->whereIn('type', ['ktp', 'pendukung'])
-    ->name('admin.mitra.document');
-Route::post('/admin/mitra/{id}/status', [MitraController::class, 'updateStatus'])->name('admin.mitra.status');
-Route::delete('/admin/mitra/{id}', [MitraController::class, 'destroy'])->name('admin.mitra.destroy');
+Route::middleware('admin.auth')->group(function () {
+    Route::get('/admin/mitra', [MitraController::class, 'adminIndex'])->name('admin.mitra.index');
+
+    // // WEEK 12 - TASK 04: Route buka preview & unduh dokumen privat Mitra khusus Admin
+    Route::get('/admin/mitra/{id}/dokumen/{jenis}', [MitraController::class, 'showDokumen'])
+        ->whereIn('jenis', ['ktp', 'pendukung'])
+        ->name('admin.mitra.dokumen');
+    Route::get('/admin/mitra/{id}/dokumen/{jenis}/download', [MitraController::class, 'downloadDokumen'])
+        ->whereIn('jenis', ['ktp', 'pendukung'])
+        ->name('admin.mitra.dokumen.download');
+
+    // Alias kompatibilitas rute dokumen sebelumnya
+    Route::get('/admin/mitra/{id}/document/{type}', [MitraController::class, 'showDocument'])
+        ->whereIn('type', ['ktp', 'pendukung'])
+        ->name('admin.mitra.document');
+
+    Route::post('/admin/mitra/{id}/status', [MitraController::class, 'updateStatus'])->name('admin.mitra.status');
+    Route::delete('/admin/mitra/{id}', [MitraController::class, 'destroy'])->name('admin.mitra.destroy');
+});
 
 // =========================================================================
 // 6. PANEL ADMIN COMMAND CENTER: MENU OPERASIONAL — AdminCommandCenterController

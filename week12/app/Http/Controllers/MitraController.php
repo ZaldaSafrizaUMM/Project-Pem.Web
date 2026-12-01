@@ -17,6 +17,7 @@ namespace App\Http\Controllers;
 use App\Models\MitraApplication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class MitraController extends Controller
 {
@@ -175,38 +176,45 @@ class MitraController extends Controller
     }
 
     /**
-     * // WEEK 12 - TASK 02: Akses dokumen privat Mitra khusus Administrator
-     * Melayani file KTP / dokumen pendukung dari disk 'local' (private) atau
-     * fallback disk 'public' (data contoh/lama) HANYA jika sesi Admin aktif.
+     * // WEEK 12 - TASK 04: Memvalidasi jenis dokumen ('ktp' / 'pendukung') dan
+     * mencari file pada disk privat ('local') dengan fallback ke disk 'public'.
+     *
+     * @return array{app: MitraApplication, fullPath: string, ext: string, mime: string}
      */
-    public function showDocument(int $id, string $type)
+    private function resolveDocumentContext(int $id, string $jenis): array
     {
         if (!session('shift_admin_logged_in')) {
             abort(403, 'Akses ditolak. Dokumen privat Mitra hanya dapat diakses oleh Administrator.');
         }
 
-        if (!in_array($type, ['ktp', 'pendukung'], true)) {
+        // // WEEK 12 - TASK 04: Batasi parameter {jenis} hanya ke 'ktp' atau 'pendukung'
+        if (!in_array($jenis, ['ktp', 'pendukung'], true)) {
             abort(404);
         }
 
         $app  = MitraApplication::findOrFail($id);
-        $path = ($type === 'ktp') ? $app->dokumen_ktp : $app->dokumen_pendukung;
+        $path = ($jenis === 'ktp') ? $app->dokumen_ktp : $app->dokumen_pendukung;
 
         if (empty($path)) {
-            abort(404);
+            abort(404, 'Berkas dokumen tidak tersedia.');
         }
 
-        // Prioritaskan disk 'local' (storage/app/private), fallback ke disk 'public' untuk data contoh/lama
+        // // WEEK 12 - TASK 04: Cek disk privat ('local') terlebih dahulu, lalu fallback ke disk 'public'
         $disk = null;
         if (Storage::disk('local')->exists($path)) {
             $disk = 'local';
         } elseif (Storage::disk('public')->exists($path)) {
             $disk = 'public';
         } else {
-            abort(404);
+            abort(404, 'Berkas dokumen tidak ditemukan di penyimpanan.');
         }
 
-        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $fullPath = Storage::disk($disk)->path($path);
+        if (!is_file($fullPath)) {
+            abort(404, 'Berkas dokumen tidak ditemukan.');
+        }
+
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
         $mimeMap = [
             'svg'  => 'image/svg+xml',
             'jpg'  => 'image/jpeg',
@@ -216,12 +224,50 @@ class MitraController extends Controller
             'pdf'  => 'application/pdf',
         ];
 
-        $headers = [
-            'Content-Type'  => $mimeMap[$ext] ?? 'application/octet-stream',
-            'Cache-Control' => 'private, no-store, max-age=0',
+        return [
+            'app'      => $app,
+            'fullPath' => $fullPath,
+            'ext'      => $ext ?: 'bin',
+            'mime'     => $mimeMap[$ext] ?? 'application/octet-stream',
         ];
+    }
 
-        return response(Storage::disk($disk)->get($path), 200, $headers);
+    /**
+     * // WEEK 12 - TASK 04: Membuka/menampilkan file dokumen langsung di browser Admin
+     * Route: GET /admin/mitra/{id}/dokumen/{jenis} (admin.mitra.dokumen)
+     */
+    public function showDokumen(int $id, string $jenis)
+    {
+        $doc = $this->resolveDocumentContext($id, $jenis);
+
+        return response()->file($doc['fullPath'], [
+            'Content-Type'  => $doc['mime'],
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
+    /**
+     * // WEEK 12 - TASK 04: Mengunduh file dokumen Mitra khusus Admin
+     * Route: GET /admin/mitra/{id}/dokumen/{jenis}/download (admin.mitra.dokumen.download)
+     */
+    public function downloadDokumen(int $id, string $jenis)
+    {
+        $doc = $this->resolveDocumentContext($id, $jenis);
+        $slugName = Str::slug($doc['app']->nama_lengkap ?: 'pelamar');
+        $downloadName = sprintf('%s-%s-mitra-%d.%s', $jenis, $slugName, $doc['app']->id, $doc['ext']);
+
+        return response()->download($doc['fullPath'], $downloadName, [
+            'Content-Type'  => $doc['mime'],
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
+    /**
+     * // WEEK 12 - TASK 02: Alias kompatibilitas akses dokumen privat Mitra khusus Administrator
+     */
+    public function showDocument(int $id, string $type)
+    {
+        return $this->showDokumen($id, $type);
     }
 
     /**

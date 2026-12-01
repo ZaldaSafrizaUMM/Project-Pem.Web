@@ -135,19 +135,11 @@
                 </td>
 
                 <!-- Tombol Lihat Dokumen -->
+                {{-- // WEEK 12 - TASK 04: Tombol Lihat Dokumen membuka modal preview KTP & Dokumen Pendukung --}}
                 <td class="py-4 px-4 whitespace-nowrap">
                   <button
                     type="button"
-                    onclick="openDocumentPreviewModal({{ json_encode([
-                      'id'            => $app->id,
-                      'nama'          => $app->nama_lengkap,
-                      'bidang'        => $app->bidang_keahlian,
-                      'armada'        => $app->armada ?: 'Tidak Ada',
-                      'ktp_url'       => $app->ktp_url,
-                      'pendukung_url' => $app->pendukung_url,
-                      'is_ktp_pdf'    => $app->is_ktp_pdf,
-                      'is_pend_pdf'   => $app->is_pendukung_pdf,
-                    ]) }})"
+                    onclick="openDocumentModal({{ $app->id }})"
                     class="px-3.5 py-2 rounded-xl bg-primary-fixed/60 hover:bg-primary hover:text-white text-primary font-extrabold text-xs inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
                   >
                     <span class="material-symbols-outlined text-[16px]">visibility</span>
@@ -223,24 +215,23 @@
 
   </section>
 
-  <!-- ========================================================================= -->
-  <!-- MODAL PREVIEW CEK DOKUMEN PELAMAR (KTP & DOKUMEN PENDUKUNG)               -->
-  <!-- ========================================================================= -->
-  <div id="docPreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+  {{-- // WEEK 12 - TASK 04: MODAL PREVIEW & UNDUH DOKUMEN PELAMAR PER BARIS --}}
+  @foreach ($filteredApps as $app)
+  <div id="docPreviewModal-{{ $app->id }}" class="doc-preview-modal fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle-{{ $app->id }}">
     <div class="w-full max-w-4xl rounded-3xl bg-surface-container-lowest border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
 
       <!-- Modal Header -->
       <div class="px-6 py-4 bg-surface-container-low border-b border-slate-200 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center">
+          <div class="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[22px]">fact_check</span>
           </div>
           <div>
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-primary">Inspeksi Dokumen Identitas Mitra</span>
-            <h3 id="modalApplicantName" class="text-base sm:text-lg font-extrabold text-on-surface">Nama Pelamar</h3>
+            <h3 id="modalTitle-{{ $app->id }}" class="text-base sm:text-lg font-extrabold text-on-surface">{{ $app->nama_lengkap }} (ID #{{ $app->id }})</h3>
           </div>
         </div>
-        <button type="button" onclick="closeDocumentPreviewModal()" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer border border-slate-200">
+        <button type="button" onclick="closeDocumentModal({{ $app->id }})" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer border border-slate-200" aria-label="Tutup modal">
           <span class="material-symbols-outlined text-[20px]">close</span>
         </button>
       </div>
@@ -250,93 +241,110 @@
 
         <!-- Panel 1: Dokumen KTP (Wajib) -->
         <div class="flex flex-col gap-3 p-4 rounded-2xl bg-surface-container-low/60 border border-slate-200">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-xs font-extrabold text-primary uppercase tracking-wider flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[18px]">id_card</span>
-              1. Dokumen KTP (Identitas Utama)
+              1. Foto KTP
             </span>
-            <a id="modalKtpOpenTab" href="#" target="_blank" class="text-xs font-bold text-primary hover:underline flex items-center gap-1">
-              <span>Buka Tab Baru</span>
-              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-            </a>
+            @if (!empty($app->dokumen_ktp))
+              <div class="flex items-center gap-2">
+                <a href="{{ route('admin.mitra.dokumen', [$app->id, 'ktp']) }}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-primary-fixed/60 hover:bg-primary hover:text-white text-primary text-[11px] font-bold inline-flex items-center gap-1 transition-colors">
+                  <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+                  <span>Buka di Tab Baru</span>
+                </a>
+                <a href="{{ route('admin.mitra.dokumen.download', [$app->id, 'ktp']) }}" class="px-2.5 py-1 rounded-lg bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors">
+                  <span class="material-symbols-outlined text-[14px]">download</span>
+                  <span>Unduh</span>
+                </a>
+              </div>
+            @endif
           </div>
-          <div id="modalKtpContainer" class="w-full min-h-[230px] rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden p-2">
-            <!-- Populated by JS -->
+          <div class="w-full min-h-[240px] rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden p-2">
+            @if (!empty($app->dokumen_ktp))
+              @if ($app->is_ktp_pdf)
+                <iframe src="{{ route('admin.mitra.dokumen', [$app->id, 'ktp']) }}" title="Preview PDF KTP {{ $app->nama_lengkap }}" class="w-full h-60 rounded-lg border-0"></iframe>
+              @else
+                <img src="{{ route('admin.mitra.dokumen', [$app->id, 'ktp']) }}" alt="Foto KTP {{ $app->nama_lengkap }}" class="max-h-60 w-auto object-contain rounded-lg shadow-sm" loading="lazy"/>
+              @endif
+            @else
+              <div class="text-center p-4">
+                <span class="material-symbols-outlined text-slate-300 text-[36px] block mb-1">hide_image</span>
+                <span class="text-xs text-slate-400">File KTP tidak tersedia</span>
+              </div>
+            @endif
           </div>
         </div>
 
-        <!-- Panel 2: Dokumen Pendukung (SIM / SKCK / Foto Diri) -->
+        <!-- Panel 2: Dokumen Pendukung (SIM / SKCK / Foto / PDF) -->
         <div class="flex flex-col gap-3 p-4 rounded-2xl bg-surface-container-low/60 border border-slate-200">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-xs font-extrabold text-secondary uppercase tracking-wider flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[18px]">badge</span>
-              2. Dokumen Pendukung (SIM / SKCK / Foto)
+              2. Dokumen Pendukung
             </span>
-            <a id="modalPendukungOpenTab" href="#" target="_blank" class="text-xs font-bold text-primary hover:underline flex items-center gap-1">
-              <span>Buka Tab Baru</span>
-              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-            </a>
+            @if (!empty($app->dokumen_pendukung))
+              <div class="flex items-center gap-2">
+                <a href="{{ route('admin.mitra.dokumen', [$app->id, 'pendukung']) }}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-primary-fixed/60 hover:bg-primary hover:text-white text-primary text-[11px] font-bold inline-flex items-center gap-1 transition-colors">
+                  <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+                  <span>Buka di Tab Baru</span>
+                </a>
+                <a href="{{ route('admin.mitra.dokumen.download', [$app->id, 'pendukung']) }}" class="px-2.5 py-1 rounded-lg bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors">
+                  <span class="material-symbols-outlined text-[14px]">download</span>
+                  <span>Unduh</span>
+                </a>
+              </div>
+            @endif
           </div>
-          <div id="modalPendukungContainer" class="w-full min-h-[230px] rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden p-2">
-            <!-- Populated by JS -->
+          <div class="w-full min-h-[240px] rounded-xl bg-white border border-slate-200 flex flex-col items-center justify-center overflow-hidden p-2 gap-2">
+            @if (!empty($app->dokumen_pendukung))
+              @if ($app->is_pendukung_pdf)
+                <div class="w-full px-3 py-1.5 rounded-lg bg-primary-fixed/40 text-primary text-[11px] font-bold flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[15px]">picture_as_pdf</span>
+                    Dokumen PDF Pendukung
+                  </span>
+                  <span>Pratinjau Dokumen</span>
+                </div>
+                <iframe src="{{ route('admin.mitra.dokumen', [$app->id, 'pendukung']) }}" title="Preview PDF Dokumen Pendukung {{ $app->nama_lengkap }}" class="w-full h-56 rounded-lg border-0"></iframe>
+              @else
+                <img src="{{ route('admin.mitra.dokumen', [$app->id, 'pendukung']) }}" alt="Dokumen Pendukung {{ $app->nama_lengkap }}" class="max-h-60 w-auto object-contain rounded-lg shadow-sm" loading="lazy"/>
+              @endif
+            @else
+              <div class="text-center p-4">
+                <span class="material-symbols-outlined text-slate-300 text-[36px] block mb-1">folder_off</span>
+                <span class="text-xs font-semibold text-slate-500 block">Dokumen Pendukung Tidak Diunggah</span>
+                <span class="text-[11px] text-slate-400">Pelamar tidak melampirkan dokumen pendukung opsional.</span>
+              </div>
+            @endif
           </div>
         </div>
 
       </div>
 
       <!-- Modal Footer -->
-      <div class="px-6 py-4 bg-surface-container-low border-t border-slate-200 flex items-center justify-between">
-        <span id="modalApplicantMeta" class="text-xs font-semibold text-on-surface-variant"></span>
-        <button type="button" onclick="closeDocumentPreviewModal()" class="px-5 py-2 rounded-full bg-primary text-white text-xs font-extrabold cursor-pointer">
+      <div class="px-6 py-4 bg-surface-container-low border-t border-slate-200 flex items-center justify-between gap-4">
+        <span class="text-xs font-semibold text-on-surface-variant">Bidang: {{ $app->bidang_keahlian }} &bull; Armada: {{ $app->armada ?: 'Tidak Ada' }}</span>
+        <button type="button" onclick="closeDocumentModal({{ $app->id }})" class="px-5 py-2 rounded-full bg-primary hover:bg-primary-container text-white text-xs font-extrabold cursor-pointer transition-colors">
           Tutup Preview
         </button>
       </div>
 
     </div>
   </div>
+  @endforeach
 
   <script>
-    function openDocumentPreviewModal(data) {
-      const modal = document.getElementById('docPreviewModal');
-      document.getElementById('modalApplicantName').textContent = data.nama + ' (ID #' + data.id + ')';
-      document.getElementById('modalApplicantMeta').textContent = 'Bidang: ' + data.bidang + ' • Armada: ' + data.armada;
-
-      const ktpContainer = document.getElementById('modalKtpContainer');
-      const ktpLink = document.getElementById('modalKtpOpenTab');
-      if (data.ktp_url) {
-        ktpLink.href = data.ktp_url;
-        ktpLink.classList.remove('hidden');
-        if (data.is_ktp_pdf) {
-          ktpContainer.innerHTML = `<iframe src="${data.ktp_url}" class="w-full h-60 rounded-lg border-0"></iframe>`;
-        } else {
-          ktpContainer.innerHTML = `<img src="${data.ktp_url}" alt="KTP ${data.nama}" class="max-h-60 w-auto object-contain rounded-lg shadow-sm"/>`;
-        }
-      } else {
-        ktpLink.classList.add('hidden');
-        ktpContainer.innerHTML = `<span class="text-xs text-slate-400">File KTP tidak tersedia</span>`;
-      }
-
-      const pendContainer = document.getElementById('modalPendukungContainer');
-      const pendLink = document.getElementById('modalPendukungOpenTab');
-      if (data.pendukung_url) {
-        pendLink.href = data.pendukung_url;
-        pendLink.classList.remove('hidden');
-        if (data.is_pend_pdf) {
-          pendContainer.innerHTML = `<iframe src="${data.pendukung_url}" class="w-full h-60 rounded-lg border-0"></iframe>`;
-        } else {
-          pendContainer.innerHTML = `<img src="${data.pendukung_url}" alt="Dokumen Pendukung ${data.nama}" class="max-h-60 w-auto object-contain rounded-lg shadow-sm"/>`;
-        }
-      } else {
-        pendLink.classList.add('hidden');
-        pendContainer.innerHTML = `<div class="text-center p-4"><span class="material-symbols-outlined text-slate-300 text-[36px] block mb-1">folder_off</span><span class="text-xs text-slate-400">Pelamar tidak melampirkan dokumen pendukung opsional</span></div>`;
-      }
-
+    // // WEEK 12 - TASK 04: Kontrol Modal Preview Dokumen Pelamar Mitra
+    function openDocumentModal(id) {
+      const modal = document.getElementById('docPreviewModal-' + id);
+      if (!modal) return;
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
 
-    function closeDocumentPreviewModal() {
-      const modal = document.getElementById('docPreviewModal');
+    function closeDocumentModal(id) {
+      const modal = document.getElementById('docPreviewModal-' + id);
+      if (!modal) return;
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }

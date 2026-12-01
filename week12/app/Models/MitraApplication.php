@@ -79,7 +79,7 @@ class MitraApplication extends Model
     }
 
     /**
-     * URL preview dokumen KTP (dilayani via route terproteksi Admin untuk private storage).
+     * // WEEK 12 - TASK 04: URL preview dokumen KTP (dilayani via route terproteksi Admin).
      */
     public function getKtpUrlAttribute(): string
     {
@@ -90,13 +90,24 @@ class MitraApplication extends Model
             return $this->dokumen_ktp;
         }
         if (!empty($this->id)) {
-            return route('admin.mitra.document', ['id' => $this->id, 'type' => 'ktp']);
+            return route('admin.mitra.dokumen', ['id' => $this->id, 'jenis' => 'ktp']);
         }
         return asset('storage/' . ltrim($this->dokumen_ktp, '/'));
     }
 
     /**
-     * URL preview dokumen pendukung (dilayani via route terproteksi Admin untuk private storage).
+     * // WEEK 12 - TASK 04: URL unduh dokumen KTP khusus Admin.
+     */
+    public function getKtpDownloadUrlAttribute(): string
+    {
+        if (empty($this->dokumen_ktp) || empty($this->id)) {
+            return '';
+        }
+        return route('admin.mitra.dokumen.download', ['id' => $this->id, 'jenis' => 'ktp']);
+    }
+
+    /**
+     * // WEEK 12 - TASK 04: URL preview dokumen pendukung (dilayani via route terproteksi Admin).
      */
     public function getPendukungUrlAttribute(): ?string
     {
@@ -107,9 +118,20 @@ class MitraApplication extends Model
             return $this->dokumen_pendukung;
         }
         if (!empty($this->id)) {
-            return route('admin.mitra.document', ['id' => $this->id, 'type' => 'pendukung']);
+            return route('admin.mitra.dokumen', ['id' => $this->id, 'jenis' => 'pendukung']);
         }
         return asset('storage/' . ltrim($this->dokumen_pendukung, '/'));
+    }
+
+    /**
+     * // WEEK 12 - TASK 04: URL unduh dokumen pendukung khusus Admin.
+     */
+    public function getPendukungDownloadUrlAttribute(): ?string
+    {
+        if (empty($this->dokumen_pendukung) || empty($this->id)) {
+            return null;
+        }
+        return route('admin.mitra.dokumen.download', ['id' => $this->id, 'jenis' => 'pendukung']);
     }
 
     /**
