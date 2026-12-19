@@ -116,7 +116,7 @@
             <span class="material-symbols-outlined text-[20px]">inventory_2</span>
             <span>Manajemen Layanan &amp; Tarif</span>
           </span>
-          <span class="px-2 py-0.5 rounded-full {{ $activeMenu === 'services' ? 'bg-white/20 text-white' : 'bg-primary-fixed/70 text-primary' }} text-[11px] font-extrabold">{{ $countServices }}</span>
+          <span id="adminSidebarServiceCount" class="px-2 py-0.5 rounded-full {{ $activeMenu === 'services' ? 'bg-white/20 text-white' : 'bg-primary-fixed/70 text-primary' }} text-[11px] font-extrabold">{{ $countServices }}</span>
         </a>
 
         <!-- 2. Pendaftar Mitra (Dengan Badge Angka Pending) -->
@@ -178,7 +178,7 @@
         <span>Lihat Website</span>
       </a>
 
-      <form action="{{ route('logout') }}" method="POST" class="w-full">
+      <form action="{{ route('logout') }}" method="POST" class="w-full" onsubmit="try { localStorage.removeItem('access_token'); localStorage.removeItem('shift_jwt_token'); } catch(e) {}">
         @csrf
         <button type="submit" class="w-full py-2.5 px-4 rounded-2xl bg-error-container/60 hover:bg-error hover:text-white text-error font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer">
           <span class="material-symbols-outlined text-[18px]">logout</span>
@@ -263,8 +263,8 @@
             </div>
           </div>
           <div>
-            <span class="text-2xl sm:text-3xl font-extrabold text-primary">{{ $countServices }} Layanan</span>
-            <p class="text-[11px] font-semibold text-on-surface-variant mt-1">
+            <span id="adminSummaryServiceTotal" class="text-2xl sm:text-3xl font-extrabold text-primary">{{ $countServices }} Layanan</span>
+            <p id="adminSummaryServiceSplit" class="text-[11px] font-semibold text-on-surface-variant mt-1">
               {{ $countMoving }} Pindahan • {{ $countCleaning }} Deep Cleaning
             </p>
           </div>

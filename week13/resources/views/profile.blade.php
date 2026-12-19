@@ -187,7 +187,7 @@
         @endif
 
         <!-- TOMBOL LOGOUT RESMI DI DALAM HALAMAN /profile -->
-        <form action="{{ route('logout') }}" method="POST" class="inline">
+        <form action="{{ route('logout') }}" method="POST" class="inline" onsubmit="try { localStorage.removeItem('access_token'); localStorage.removeItem('shift_jwt_token'); } catch(e) {}">
           @csrf
           <button type="submit" class="px-5 py-3 rounded-full bg-error-container/80 hover:bg-error hover:text-white text-error text-xs sm:text-sm font-extrabold shadow-sm transition-all flex items-center gap-2 cursor-pointer">
             <span class="material-symbols-outlined text-[19px]">logout</span>
@@ -344,7 +344,7 @@
             </div>
           </div>
 
-          <form action="{{ route('logout') }}" method="POST">
+          <form action="{{ route('logout') }}" method="POST" onsubmit="try { localStorage.removeItem('access_token'); localStorage.removeItem('shift_jwt_token'); } catch(e) {}">
             @csrf
             <button type="submit" class="w-full py-3 px-5 rounded-full bg-error hover:bg-red-700 text-white text-xs sm:text-sm font-extrabold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer">
               <span class="material-symbols-outlined text-[18px]">logout</span>

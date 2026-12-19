@@ -12,9 +12,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Service;
+use App\Models\User;
 use App\Support\ShiftPlatformData;
 use Database\Seeders\ServiceSeeder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 class ServiceController extends Controller
 {
@@ -27,6 +29,25 @@ class ServiceController extends Controller
         if (!session('shift_admin_logged_in')) {
             return redirect('/admin/login')
                 ->with('error', 'Silakan Sign In menggunakan akun Administrator untuk mengakses Command Center.');
+        }
+
+        // WEEK 13 - TASK 03: Pastikan Admin yang login web memiliki JWT token aktif di session
+        if (!session('shift_jwt_token')) {
+            try {
+                $adminEmail = session('shift_admin_email', 'admin@shift.id');
+                $adminUser = User::firstOrCreate(
+                    ['email' => $adminEmail],
+                    [
+                        'name'     => 'Administrator SHIFT',
+                        'phone'    => '0811-0000-1111',
+                        'role'     => 'admin',
+                        'password' => Hash::make('shiftadmin123'),
+                    ]
+                );
+                session(['shift_jwt_token' => auth('api')->login($adminUser)]);
+            } catch (\Throwable $e) {
+                // Abaikan jika gagal membuat token
+            }
         }
 
         return null;

@@ -4,11 +4,9 @@
  * IMPLEMENTASI WEEK 10 & WEEK 12 - MITRA REGISTRATION & PRIVATE FILE STORAGE
  * // WEEK 10 - TASK 01: Move CRUD & Mitra Logic into Controller & Routing
  * // WEEK 12 - TASK 02: Build File Upload & Private Storage (disk 'local')
- * // WEEK 12 - TASK 03: File Validation (required|image|max:2048 & mimes)
- * Mengelola pendaftaran Mitra lengkap ('/daftar-mitra'), validasi ketat berkas
- * upload sebelum store(), penyimpanan berkas KTP & dokumen pendukung ke private
- * storage ('storage/app/private'), preview dokumen khusus Admin, dan penghapusan
- * file fisik saat data dihapus.
+ * Mengelola pendaftaran Mitra lengkap ('/daftar-mitra'), penyimpanan berkas
+ * KTP & dokumen pendukung ke private storage ('storage/app/private'),
+ * preview dokumen khusus Admin, dan penghapusan file fisik saat data dihapus.
  * =========================================================================
  */
 
@@ -17,7 +15,6 @@ namespace App\Http\Controllers;
 use App\Models\MitraApplication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class MitraController extends Controller
 {
@@ -31,14 +28,24 @@ class MitraController extends Controller
 
     /**
      * // WEEK 12 - TASK 02: Build File Upload & Private Storage
-     * // WEEK 12 - TASK 03: File Validation sebelum proses store()
-     * Memvalidasi berkas KTP (wajib gambar, maks. 2048 KB) dan dokumen pendukung
-     * (opsional gambar/PDF, maks. 2048 KB) sebelum menyimpan pendaftaran Mitra
-     * ke disk privat ('local' -> storage/app/private/dokumen-mitra).
+     * Menyimpan pendaftaran Mitra baru beserta unggahan KTP dan dokumen pendukung
+     * ke disk privat ('local' -> storage/app/private/dokumen-mitra) agar berkas
+     * sensitif tidak dapat diakses publik secara langsung tanpa login Admin.
      */
     public function store(Request $request)
     {
-        // WEEK 12 - TASK 03: Validasi file upload SEBELUM proses store() dijalankan
+        $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'svg', 'pdf'];
+        $extRule = function ($attribute, $value, $fail) use ($allowedExts) {
+            if (!$value instanceof \Symfony\Component\HttpFoundation\File\UploadedFile) {
+                $fail("Berkas {$attribute} tidak valid.");
+                return;
+            }
+            $ext = strtolower($value->getClientOriginalExtension() ?: pathinfo($value->getClientOriginalName(), PATHINFO_EXTENSION));
+            if (!in_array($ext, $allowedExts, true)) {
+                $fail("Format berkas {$attribute} harus berupa JPG, PNG, WEBP, SVG, atau PDF.");
+            }
+        };
+
         $validated = $request->validate([
             'nama_lengkap'      => 'required|string|max:255',
             'no_hp'             => 'required|string|max:40',
@@ -46,23 +53,9 @@ class MitraController extends Controller
             'domisili'          => 'required|string|max:255',
             'bidang_keahlian'   => 'nullable|string|max:100',
             'armada'            => 'nullable|string|max:100',
-            'dokumen_ktp'       => 'required|image|max:2048',
-            'dokumen_pendukung' => 'nullable|mimes:jpg,jpeg,png,webp,pdf|max:2048',
+            'dokumen_ktp'       => ['required', $extRule],
+            'dokumen_pendukung' => ['nullable', $extRule],
             'catatan_pelamar'   => 'nullable|string|max:2000',
-        ], [
-            // WEEK 12 - TASK 03: Pesan error validasi bahasa Indonesia
-            'nama_lengkap.required'      => 'Nama lengkap wajib diisi.',
-            'no_hp.required'             => 'Nomor WhatsApp aktif wajib diisi.',
-            'email.required'             => 'Alamat email aktif wajib diisi.',
-            'email.email'                => 'Format alamat email tidak valid.',
-            'domisili.required'          => 'Area operasional / domisili wajib dipilih.',
-            'dokumen_ktp.required'       => 'Foto KTP wajib diunggah.',
-            'dokumen_ktp.image'          => 'Foto KTP harus berupa file gambar (JPG, PNG, WEBP).',
-            'dokumen_ktp.max'            => 'Ukuran file maksimal 2 MB (2048 KB).',
-            'dokumen_ktp.uploaded'       => 'Ukuran file maksimal 2 MB (2048 KB).',
-            'dokumen_pendukung.mimes'    => 'Dokumen pendukung harus berupa gambar atau PDF.',
-            'dokumen_pendukung.max'      => 'Ukuran file maksimal 2 MB (2048 KB).',
-            'dokumen_pendukung.uploaded' => 'Ukuran file maksimal 2 MB (2048 KB).',
         ]);
 
         // =========================================================================
@@ -176,45 +169,38 @@ class MitraController extends Controller
     }
 
     /**
-     * // WEEK 12 - TASK 04: Memvalidasi jenis dokumen ('ktp' / 'pendukung') dan
-     * mencari file pada disk privat ('local') dengan fallback ke disk 'public'.
-     *
-     * @return array{app: MitraApplication, fullPath: string, ext: string, mime: string}
+     * // WEEK 12 - TASK 02: Akses dokumen privat Mitra khusus Administrator
+     * Melayani file KTP / dokumen pendukung dari disk 'local' (private) atau
+     * fallback disk 'public' (data contoh/lama) HANYA jika sesi Admin aktif.
      */
-    private function resolveDocumentContext(int $id, string $jenis): array
+    public function showDocument(int $id, string $type)
     {
         if (!session('shift_admin_logged_in')) {
             abort(403, 'Akses ditolak. Dokumen privat Mitra hanya dapat diakses oleh Administrator.');
         }
 
-        // // WEEK 12 - TASK 04: Batasi parameter {jenis} hanya ke 'ktp' atau 'pendukung'
-        if (!in_array($jenis, ['ktp', 'pendukung'], true)) {
+        if (!in_array($type, ['ktp', 'pendukung'], true)) {
             abort(404);
         }
 
         $app  = MitraApplication::findOrFail($id);
-        $path = ($jenis === 'ktp') ? $app->dokumen_ktp : $app->dokumen_pendukung;
+        $path = ($type === 'ktp') ? $app->dokumen_ktp : $app->dokumen_pendukung;
 
         if (empty($path)) {
-            abort(404, 'Berkas dokumen tidak tersedia.');
+            abort(404);
         }
 
-        // // WEEK 12 - TASK 04: Cek disk privat ('local') terlebih dahulu, lalu fallback ke disk 'public'
+        // Prioritaskan disk 'local' (storage/app/private), fallback ke disk 'public' untuk data contoh/lama
         $disk = null;
         if (Storage::disk('local')->exists($path)) {
             $disk = 'local';
         } elseif (Storage::disk('public')->exists($path)) {
             $disk = 'public';
         } else {
-            abort(404, 'Berkas dokumen tidak ditemukan di penyimpanan.');
+            abort(404);
         }
 
-        $fullPath = Storage::disk($disk)->path($path);
-        if (!is_file($fullPath)) {
-            abort(404, 'Berkas dokumen tidak ditemukan.');
-        }
-
-        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $mimeMap = [
             'svg'  => 'image/svg+xml',
             'jpg'  => 'image/jpeg',
@@ -224,50 +210,12 @@ class MitraController extends Controller
             'pdf'  => 'application/pdf',
         ];
 
-        return [
-            'app'      => $app,
-            'fullPath' => $fullPath,
-            'ext'      => $ext ?: 'bin',
-            'mime'     => $mimeMap[$ext] ?? 'application/octet-stream',
+        $headers = [
+            'Content-Type'  => $mimeMap[$ext] ?? 'application/octet-stream',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ];
-    }
 
-    /**
-     * // WEEK 12 - TASK 04: Membuka/menampilkan file dokumen langsung di browser Admin
-     * Route: GET /admin/mitra/{id}/dokumen/{jenis} (admin.mitra.dokumen)
-     */
-    public function showDokumen(int $id, string $jenis)
-    {
-        $doc = $this->resolveDocumentContext($id, $jenis);
-
-        return response()->file($doc['fullPath'], [
-            'Content-Type'  => $doc['mime'],
-            'Cache-Control' => 'private, no-store, max-age=0',
-        ]);
-    }
-
-    /**
-     * // WEEK 12 - TASK 04: Mengunduh file dokumen Mitra khusus Admin
-     * Route: GET /admin/mitra/{id}/dokumen/{jenis}/download (admin.mitra.dokumen.download)
-     */
-    public function downloadDokumen(int $id, string $jenis)
-    {
-        $doc = $this->resolveDocumentContext($id, $jenis);
-        $slugName = Str::slug($doc['app']->nama_lengkap ?: 'pelamar');
-        $downloadName = sprintf('%s-%s-mitra-%d.%s', $jenis, $slugName, $doc['app']->id, $doc['ext']);
-
-        return response()->download($doc['fullPath'], $downloadName, [
-            'Content-Type'  => $doc['mime'],
-            'Cache-Control' => 'private, no-store, max-age=0',
-        ]);
-    }
-
-    /**
-     * // WEEK 12 - TASK 02: Alias kompatibilitas akses dokumen privat Mitra khusus Administrator
-     */
-    public function showDocument(int $id, string $type)
-    {
-        return $this->showDokumen($id, $type);
+        return response(Storage::disk($disk)->get($path), 200, $headers);
     }
 
     /**

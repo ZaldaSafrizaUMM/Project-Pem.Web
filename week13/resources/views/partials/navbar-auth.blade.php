@@ -55,14 +55,24 @@
 
   <script>
     (function() {
+      // WEEK 13 - TASK 03: Sinkronkan sesi web & JWT access_token ke storage browser
       var laravelUser = @json($syncPayload);
+      var jwtToken = @json(session('shift_jwt_token'));
       window.__SHIFT_AUTH_USER__ = laravelUser;
+      if (jwtToken) {
+        window.__SHIFT_JWT_TOKEN__ = jwtToken;
+      }
       try {
         var jsonStr = JSON.stringify(laravelUser);
         sessionStorage.setItem('shift_logged_in_user', jsonStr);
         localStorage.setItem('shift_logged_in_user', jsonStr);
         sessionStorage.setItem('shift_user', jsonStr);
         localStorage.setItem('shift_user', jsonStr);
+
+        if (jwtToken) {
+          localStorage.setItem('access_token', jwtToken);
+          localStorage.setItem('shift_jwt_token', jwtToken);
+        }
 
         var rawState = localStorage.getItem('shift_app_state_v2');
         var st = rawState ? JSON.parse(rawState) : {};
@@ -94,8 +104,12 @@
 
   <script>
     (function() {
+      // WEEK 13 - TASK 03: Hapus JWT access_token dan sesi browser saat Logout / Guest
       window.__SHIFT_AUTH_USER__ = null;
+      window.__SHIFT_JWT_TOKEN__ = null;
       try {
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('shift_jwt_token');
         sessionStorage.removeItem('shift_logged_in_user');
         localStorage.removeItem('shift_logged_in_user');
         sessionStorage.removeItem('shift_user');

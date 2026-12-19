@@ -100,16 +100,31 @@ class AuthController extends Controller
 
         // 1. Cek kredensial Administrator internal (invite-only)
         if (strtolower($identifier) === 'admin@shift.id' && $password === 'shiftadmin123') {
-            $adminUser = User::where('email', 'admin@shift.id')->first();
-            if ($adminUser) {
-                Auth::login($adminUser);
+            $adminUser = User::firstOrCreate(
+                ['email' => 'admin@shift.id'],
+                [
+                    'name'     => 'Administrator SHIFT',
+                    'phone'    => '0811-0000-1111',
+                    'role'     => 'admin',
+                    'password' => Hash::make('shiftadmin123'),
+                ]
+            );
+            Auth::login($adminUser);
+
+            // WEEK 13 - TASK 03: Terbitkan JWT access_token saat login web berhasil untuk dipakai frontend Fetch API
+            $jwtToken = null;
+            try {
+                $jwtToken = auth('api')->login($adminUser);
+            } catch (\Throwable $e) {
+                $jwtToken = null;
             }
 
             session([
                 'shift_admin_logged_in' => true,
                 'shift_admin_email'     => 'admin@shift.id',
+                'shift_jwt_token'       => $jwtToken,
                 'shift_auth_user'       => [
-                    'id'    => $adminUser ? $adminUser->id : 999,
+                    'id'    => $adminUser->id,
                     'name'  => 'Administrator SHIFT',
                     'email' => 'admin@shift.id',
                     'phone' => '0811-122-3344',
@@ -131,7 +146,16 @@ class AuthController extends Controller
             $role = strtolower((string) ($user->role ?: 'pelanggan'));
             Auth::login($user);
 
+            // WEEK 13 - TASK 03: Terbitkan JWT access_token saat login web berhasil untuk frontend
+            $jwtToken = null;
+            try {
+                $jwtToken = auth('api')->login($user);
+            } catch (\Throwable $e) {
+                $jwtToken = null;
+            }
+
             session([
+                'shift_jwt_token' => $jwtToken,
                 'shift_auth_user' => [
                     'id'    => $user->id,
                     'name'  => $user->name,
@@ -223,7 +247,17 @@ class AuthController extends Controller
 
         // Otomatis loginkan pengguna di Auth Guard & Session Laravel
         Auth::login($user);
+
+        // WEEK 13 - TASK 03: Terbitkan JWT access_token saat registrasi berhasil
+        $jwtToken = null;
+        try {
+            $jwtToken = auth('api')->login($user);
+        } catch (\Throwable $e) {
+            $jwtToken = null;
+        }
+
         session([
+            'shift_jwt_token' => $jwtToken,
             'shift_auth_user' => [
                 'id'    => $user->id,
                 'name'  => $user->name,
@@ -295,12 +329,22 @@ class AuthController extends Controller
     }
 
     /**
-     * Menghapus seluruh sesi login (Pelanggan, Mitra, Admin) dan kembali ke '/login'.
+     * Menghapus seluruh sesi login (Pelanggan, Mitra, Admin) serta token JWT dan kembali ke '/login'.
      */
     public function logout(Request $request)
     {
+        // WEEK 13 - TASK 03: Invalidate JWT token jika tersedia dan bersihkan session token
+        $jwtToken = session('shift_jwt_token');
+        if ($jwtToken) {
+            try {
+                auth('api')->setToken($jwtToken)->invalidate();
+            } catch (\Throwable $e) {
+                // Token sudah kedaluwarsa atau sudah di-invalidate
+            }
+        }
+
         Auth::logout();
-        session()->forget(['shift_auth_user', 'shift_admin_logged_in', 'shift_admin_email']);
+        session()->forget(['shift_auth_user', 'shift_admin_logged_in', 'shift_admin_email', 'shift_jwt_token']);
 
         return redirect()->route('login')
             ->with('success', 'Anda telah berhasil keluar dari sesi akun SHIFT.');
