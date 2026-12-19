@@ -346,27 +346,34 @@
         </div>
 
         <!-- Filter Pill Buttons -->
+        {{-- // WEEK 13 - TASK 02: Filter kategori dinamis terhubung ke data layanan dari /api/services --}}
         <div class="flex flex-wrap items-center gap-1.5 bg-surface-container-low/80 p-1.5 rounded-full border border-slate-200 self-start md:self-auto shrink-0 shadow-sm">
           
           <!-- Filter: Semua -->
           <a href="{{ url('/') }}?category=all#katalog-layanan"
-             class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'all') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
+             data-filter-category="all"
+             onclick="return handleCatalogCategoryClick(event, 'all')"
+             class="catalog-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'all') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
             <span class="material-symbols-outlined text-[16px]">widgets</span>
-            <span>Semua ({{ $countAll }})</span>
+            <span>Semua (<span id="countAllBadge">{{ $countAll }}</span>)</span>
           </a>
 
           <!-- Filter: Pindahan -->
           <a href="{{ url('/') }}?category=moving#katalog-layanan"
-             class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'moving') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
+             data-filter-category="moving"
+             onclick="return handleCatalogCategoryClick(event, 'moving')"
+             class="catalog-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'moving') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
             <span class="material-symbols-outlined text-[16px]">local_shipping</span>
-            <span>Pindahan &amp; Armada ({{ $countMoving }})</span>
+            <span>Pindahan &amp; Armada (<span id="countMovingBadge">{{ $countMoving }}</span>)</span>
           </a>
 
           <!-- Filter: Deep Cleaning -->
           <a href="{{ url('/') }}?category=cleaning#katalog-layanan"
-             class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'cleaning') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
+             data-filter-category="cleaning"
+             onclick="return handleCatalogCategoryClick(event, 'cleaning')"
+             class="catalog-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 {{ ($selectedCategory === 'cleaning') ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high' }}">
             <span class="material-symbols-outlined text-[16px]">cleaning_services</span>
-            <span>Deep Cleaning ({{ $countCleaning }})</span>
+            <span>Deep Cleaning (<span id="countCleaningBadge">{{ $countCleaning }}</span>)</span>
           </a>
 
         </div>
@@ -376,101 +383,125 @@
       <div class="flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-surface-container-low/60 border border-slate-100 text-xs text-on-surface-variant">
         <div class="flex items-center gap-2">
           <span class="material-symbols-outlined text-primary text-[18px]">filter_list</span>
-          <span>Menampilkan <strong class="text-on-surface">{{ $totalServices }} Layanan</strong> untuk kategori <span class="font-extrabold text-primary uppercase">{{ $selectedCategory === 'all' ? 'Semua Layanan' : ($selectedCategory === 'cleaning' ? 'Deep Cleaning' : 'Pindahan & Armada') }}</span></span>
+          <span>Menampilkan <strong id="servicesTotalCount" class="text-on-surface">{{ $totalServices }} Layanan</strong> untuk kategori <span id="servicesActiveCategoryLabel" class="font-extrabold text-primary uppercase">{{ $selectedCategory === 'all' ? 'Semua Layanan' : ($selectedCategory === 'cleaning' ? 'Deep Cleaning' : 'Pindahan & Armada') }}</span></span>
         </div>
-        <span class="text-[11px] text-slate-400 hidden sm:inline">Tarif Transparan • Garansi Kepuasan 100%</span>
+        <button type="button" onclick="loadServicesCatalog(true)" class="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer">
+          <span class="material-symbols-outlined text-[14px]">refresh</span>
+          <span class="hidden sm:inline">Perbarui Katalog</span>
+        </button>
+      </div>
+
+      {{-- // WEEK 13 - TASK 02: Indikator Loading Ringan saat mengambil data layanan --}}
+      <div id="servicesLoadingState" class="hidden rounded-2xl bg-surface-container-low/80 border border-primary/15 px-4 py-3 flex items-center justify-center gap-2.5 text-xs sm:text-sm font-semibold text-primary">
+        <span class="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin shrink-0"></span>
+        <span>Memuat daftar layanan terbaru...</span>
+      </div>
+
+      {{-- // WEEK 13 - TASK 02: Pesan Error Ramah jika permintaan layanan gagal --}}
+      <div id="servicesErrorState" class="hidden rounded-3xl bg-error-container/50 border border-error/25 p-6 text-center flex flex-col items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-error/10 text-error flex items-center justify-center">
+          <span class="material-symbols-outlined text-[26px]">cloud_off</span>
+        </div>
+        <div class="max-w-md">
+          <h3 class="text-sm sm:text-base font-extrabold text-on-error-container">Gagal Memuat Daftar Layanan</h3>
+          <p id="servicesErrorMessage" class="text-xs sm:text-sm text-on-error-container/90 mt-1">
+            Terjadi kendala saat mengambil data layanan terbaru. Silakan coba beberapa saat lagi.
+          </p>
+        </div>
+        <button type="button" onclick="loadServicesCatalog(true)" class="px-5 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary text-xs font-bold shadow-sm transition-all inline-flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">refresh</span>
+          <span>Coba Lagi</span>
+        </button>
       </div>
 
       <!-- DYNAMIC SERVICE CARDS GRID -->
-      @if ($services->isEmpty())
-        <div class="rounded-3xl bg-surface-container-lowest border border-slate-200 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-4 shadow-sm">
-          <div class="w-16 h-16 rounded-2xl bg-primary-fixed/50 text-primary flex items-center justify-center">
-            <span class="material-symbols-outlined text-[34px]">inventory_2</span>
-          </div>
-          <div class="max-w-md">
-            <h3 class="text-lg font-extrabold text-on-surface">Belum Ada Layanan Tersedia</h3>
-            <p class="text-xs sm:text-sm text-on-surface-variant mt-1">
-              Layanan untuk kategori ini sedang diperbarui. Silakan cek kategori lainnya atau hubungi layanan pelanggan kami.
-            </p>
-          </div>
-          <a href="{{ url('/') }}?category=all#katalog-layanan" class="px-6 py-3 rounded-full bg-primary hover:bg-primary-container text-on-primary text-xs sm:text-sm font-bold shadow-md transition-all flex items-center gap-2">
-            <span class="material-symbols-outlined text-[18px]">widgets</span>
-            <span>Lihat Semua Layanan</span>
-          </a>
+      <div id="servicesEmptyState" class="{{ $services->isEmpty() ? '' : 'hidden' }} rounded-3xl bg-surface-container-lowest border border-slate-200 p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-4 shadow-sm">
+        <div class="w-16 h-16 rounded-2xl bg-primary-fixed/50 text-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[34px]">inventory_2</span>
         </div>
-      @else
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          @foreach ($services as $index => $service)
-            @php
-              $theme = $service->card_theme;
-              $nomorFormatted = sprintf('%02d', $index + 1);
-            @endphp
-          <div class="group relative rounded-3xl bg-surface-container-lowest/90 backdrop-blur-xl p-5 sm:p-6 shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col justify-between border border-slate-100 overflow-hidden">
+        <div class="max-w-md">
+          <h3 class="text-lg font-extrabold text-on-surface">Belum Ada Layanan Tersedia</h3>
+          <p class="text-xs sm:text-sm text-on-surface-variant mt-1">
+            Layanan untuk kategori ini sedang diperbarui. Silakan cek kategori lainnya atau hubungi layanan pelanggan kami.
+          </p>
+        </div>
+        <a href="{{ url('/') }}?category=all#katalog-layanan" onclick="return handleCatalogCategoryClick(event, 'all')" class="px-6 py-3 rounded-full bg-primary hover:bg-primary-container text-on-primary text-xs sm:text-sm font-bold shadow-md transition-all flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]">widgets</span>
+          <span>Lihat Semua Layanan</span>
+        </a>
+      </div>
 
-            <div class="flex flex-col gap-4 relative z-10">
-              <!-- Header: Ikon & Badge Kategori -->
-              <div class="flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
-                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl {{ $theme['icon_bg'] }} flex items-center justify-center shadow-inner transition-colors duration-300 shrink-0">
-                  <span class="material-symbols-outlined text-[28px] sm:text-[32px]">{{ $service->ikon ?: 'local_shipping' }}</span>
-                </div>
-                <div class="flex items-center gap-1.5 flex-wrap justify-end">
-                  <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">#{{ $nomorFormatted }}</span>
-                  <span class="px-2.5 py-1 rounded-full {{ $theme['badge_color'] }} text-xs font-extrabold uppercase tracking-wider">{{ $service->badge ?: 'Tersedia 24/7' }}</span>
-                </div>
+      <div id="servicesCatalogGrid" class="{{ $services->isEmpty() ? 'hidden ' : '' }}grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        @foreach ($services as $index => $service)
+          @php
+            $theme = $service->card_theme;
+            $nomorFormatted = sprintf('%02d', $index + 1);
+          @endphp
+        <div class="group relative rounded-3xl bg-surface-container-lowest/90 backdrop-blur-xl p-5 sm:p-6 shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col justify-between border border-slate-100 overflow-hidden">
+
+          <div class="flex flex-col gap-4 relative z-10">
+            <!-- Header: Ikon & Badge Kategori -->
+            <div class="flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
+              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl {{ $theme['icon_bg'] }} flex items-center justify-center shadow-inner transition-colors duration-300 shrink-0">
+                <span class="material-symbols-outlined text-[28px] sm:text-[32px]">{{ $service->ikon ?: 'local_shipping' }}</span>
               </div>
-
-              <!-- Konten: Label, Judul & Deskripsi -->
-              <div>
-                <span class="text-xs font-extrabold text-primary uppercase tracking-wider">{{ $service->display_category_label }}</span>
-                <h3 class="text-lg sm:text-xl text-on-surface font-extrabold {{ $theme['hover_text'] }} transition-colors mt-0.5 break-words leading-snug">
-                  {{ $service->nama }}
-                </h3>
-                <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed mt-2 line-clamp-3">
-                  {{ $service->deskripsi }}
-                </p>
-              </div>
-
-              <!-- Fitur Unggulan -->
-              <div class="p-3 rounded-2xl bg-surface-container-low/60 border border-slate-100">
-                <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">Fitur Unggulan:</span>
-                <ul class="flex flex-col gap-1">
-                  @foreach ($service->features_list as $feature)
-                  <li class="flex items-center gap-2 text-xs text-on-surface-variant">
-                    <span class="material-symbols-outlined text-[15px] text-emerald-500 shrink-0">check_circle</span>
-                    <span class="truncate">{{ $feature }}</span>
-                  </li>
-                  @endforeach
-                </ul>
-              </div>
-
-              <!-- Tarif Mulai Dari -->
-              <div class="p-3 sm:p-3.5 rounded-2xl bg-surface-container-low/70 border border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex flex-col min-w-0">
-                  <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Tarif Mulai Dari</span>
-                  <span class="text-base sm:text-lg font-extrabold text-primary">{{ $service->harga_formatted }}</span>
-                </div>
-                <span class="inline-flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
-                  <span class="material-symbols-outlined text-[14px]">verified</span> Terverifikasi
-                </span>
+              <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">#{{ $nomorFormatted }}</span>
+                <span class="px-2.5 py-1 rounded-full {{ $theme['badge_color'] }} text-xs font-extrabold uppercase tracking-wider">{{ $service->badge ?: 'Tersedia 24/7' }}</span>
               </div>
             </div>
 
-            <!-- Tombol CTA Pesan Layanan -->
-            <div class="pt-4 mt-4 border-t border-slate-100 relative z-10">
-              <a href="{{ $theme['link'] }}"
-                 onclick="{{ $theme['action_onclick'] }}; return false;"
-                 class="w-full py-3 sm:py-3.5 px-4 rounded-full {{ $theme['btn_class'] }} text-xs sm:text-sm font-bold flex items-center justify-between shadow-md transition-all cursor-pointer">
-                <span class="truncate pr-2">{{ $theme['btn_text'] }}</span>
-                <span class="w-7 h-7 rounded-full bg-current/15 flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-                </span>
-              </a>
+            <!-- Konten: Label, Judul & Deskripsi -->
+            <div>
+              <span class="text-xs font-extrabold text-primary uppercase tracking-wider">{{ $service->display_category_label }}</span>
+              <h3 class="text-lg sm:text-xl text-on-surface font-extrabold {{ $theme['hover_text'] }} transition-colors mt-0.5 break-words leading-snug">
+                {{ $service->nama }}
+              </h3>
+              <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed mt-2 line-clamp-3">
+                {{ $service->deskripsi }}
+              </p>
             </div>
 
+            <!-- Fitur Unggulan -->
+            <div class="p-3 rounded-2xl bg-surface-container-low/60 border border-slate-100">
+              <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">Fitur Unggulan:</span>
+              <ul class="flex flex-col gap-1">
+                @foreach ($service->features_list as $feature)
+                <li class="flex items-center gap-2 text-xs text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[15px] text-emerald-500 shrink-0">check_circle</span>
+                  <span class="truncate">{{ $feature }}</span>
+                </li>
+                @endforeach
+              </ul>
+            </div>
+
+            <!-- Tarif Mulai Dari -->
+            <div class="p-3 sm:p-3.5 rounded-2xl bg-surface-container-low/70 border border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex flex-col min-w-0">
+                <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Tarif Mulai Dari</span>
+                <span class="text-base sm:text-lg font-extrabold text-primary">{{ $service->harga_formatted }}</span>
+              </div>
+              <span class="inline-flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
+                <span class="material-symbols-outlined text-[14px]">verified</span> Terverifikasi
+              </span>
+            </div>
           </div>
-          @endforeach
+
+          <!-- Tombol CTA Pesan Layanan -->
+          <div class="pt-4 mt-4 border-t border-slate-100 relative z-10">
+            <a href="{{ $theme['link'] }}"
+               onclick="{{ $theme['action_onclick'] }}; return false;"
+               class="w-full py-3 sm:py-3.5 px-4 rounded-full {{ $theme['btn_class'] }} text-xs sm:text-sm font-bold flex items-center justify-between shadow-md transition-all cursor-pointer">
+              <span class="truncate pr-2">{{ $theme['btn_text'] }}</span>
+              <span class="w-7 h-7 rounded-full bg-current/15 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </span>
+            </a>
+          </div>
+
         </div>
-      @endif
+        @endforeach
+      </div>
 
     </section>
 
@@ -574,7 +605,7 @@
     </div>
   </footer>
 
-  <!-- Script Helper for Mobile Nav -->
+  <!-- Script Helper for Mobile Nav & Dynamic Catalog -->
   <script>
     function toggleMobileNav() {
       const menu = document.getElementById('mobileNavMenu');
@@ -589,6 +620,271 @@
         if (icon) icon.textContent = 'menu';
       }
     }
+
+    // WEEK 13 - TASK 02: Konsumsi Endpoint /api/services via JavaScript fetch()
+    const SHIFT_API_SERVICES_URL = @json(url('/api/services'));
+    let activeCatalogCategory = @json($selectedCategory);
+    let cachedApiServices = null;
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatRupiah(amount) {
+      const numeric = Number.parseInt(amount, 10);
+      const safe = Number.isNaN(numeric) ? 0 : numeric;
+      return 'Rp ' + safe.toLocaleString('id-ID');
+    }
+
+    function resolveServiceFeatures(service) {
+      const rawFitur = String(service.fitur || '').trim();
+      if (rawFitur !== '') {
+        const list = rawFitur.split(/\r\n|\r|\n|,/).map(function (item) { return item.trim(); }).filter(Boolean);
+        if (list.length > 0) return list;
+      }
+
+      if (service.kategori === 'cleaning') {
+        return [
+          'Sterilisasi Sinar UV-C & Sanitasi',
+          'Hydro-Vacuum Tungau & Debu Halus',
+          'Cairan Eco-Friendly Bersertifikasi SNI',
+          'Garansi Kebersihan Hunian 100%'
+        ];
+      }
+
+      return [
+        'Armada Logistik & Kru Siap 24/7',
+        'Pelacakan Live GPS Real-Time',
+        'Penanganan Barang Aman & Protektif',
+        'Tarif Transparan Kalkulasi Presisi'
+      ];
+    }
+
+    function resolveServiceTheme(service) {
+      if (service.kategori === 'cleaning') {
+        return {
+          badgeColor: 'bg-secondary-container text-on-secondary-container',
+          iconBg: 'bg-secondary-fixed/60 text-on-secondary-fixed group-hover:bg-secondary-container group-hover:text-on-secondary-container',
+          hoverText: 'group-hover:text-secondary',
+          btnText: 'Pesan Deep Cleaning',
+          btnClass: 'bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container font-extrabold',
+          link: './cleaning.html',
+          actionCategory: 'cleaning'
+        };
+      }
+
+      return {
+        badgeColor: 'bg-primary-fixed/60 text-primary',
+        iconBg: 'bg-primary-fixed/60 text-primary group-hover:bg-primary group-hover:text-on-primary',
+        hoverText: 'group-hover:text-primary',
+        btnText: 'Pesan Jasa Pindahan',
+        btnClass: 'bg-primary hover:bg-primary-container text-on-primary font-bold',
+        link: './booking.html?service=moving',
+        actionCategory: 'moving'
+      };
+    }
+
+    function buildServiceCardHtml(service, index) {
+      const theme = resolveServiceTheme(service);
+      const nomorFormatted = String(index + 1).padStart(2, '0');
+      const categoryLabel = service.kategori_label || (service.kategori === 'cleaning' ? 'Deep Cleaning & Sanitasi' : 'Pindahan & Logistik');
+      const iconName = service.ikon || (service.kategori === 'cleaning' ? 'cleaning_services' : 'local_shipping');
+      const badgeText = service.badge || 'Tersedia 24/7';
+      const features = resolveServiceFeatures(service);
+      const imageUrl = service.gambar || service.image_url || service.image || '';
+
+      const imageBlock = imageUrl
+        ? `<div class="rounded-2xl overflow-hidden border border-slate-100 bg-surface-container-low/50 h-40">
+             <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(service.nama)}" class="w-full h-full object-cover" loading="lazy"/>
+           </div>`
+        : '';
+
+      const featuresHtml = features.map(function (feature) {
+        return `<li class="flex items-center gap-2 text-xs text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[15px] text-emerald-500 shrink-0">check_circle</span>
+                  <span class="truncate">${escapeHtml(feature)}</span>
+                </li>`;
+      }).join('');
+
+      return `
+        <div class="group relative rounded-3xl bg-surface-container-lowest/90 backdrop-blur-xl p-5 sm:p-6 shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col justify-between border border-slate-100 overflow-hidden">
+          <div class="flex flex-col gap-4 relative z-10">
+            <div class="flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
+              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl ${theme.iconBg} flex items-center justify-center shadow-inner transition-colors duration-300 shrink-0">
+                <span class="material-symbols-outlined text-[28px] sm:text-[32px]">${escapeHtml(iconName)}</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">#${nomorFormatted}</span>
+                <span class="px-2.5 py-1 rounded-full ${theme.badgeColor} text-xs font-extrabold uppercase tracking-wider">${escapeHtml(badgeText)}</span>
+              </div>
+            </div>
+
+            ${imageBlock}
+
+            <div>
+              <span class="text-xs font-extrabold text-primary uppercase tracking-wider">${escapeHtml(categoryLabel)}</span>
+              <h3 class="text-lg sm:text-xl text-on-surface font-extrabold ${theme.hoverText} transition-colors mt-0.5 break-words leading-snug">
+                ${escapeHtml(service.nama)}
+              </h3>
+              <p class="text-xs sm:text-sm text-on-surface-variant leading-relaxed mt-2 line-clamp-3">
+                ${escapeHtml(service.deskripsi)}
+              </p>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-surface-container-low/60 border border-slate-100">
+              <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">Fitur Unggulan:</span>
+              <ul class="flex flex-col gap-1">
+                ${featuresHtml}
+              </ul>
+            </div>
+
+            <div class="p-3 sm:p-3.5 rounded-2xl bg-surface-container-low/70 border border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex flex-col min-w-0">
+                <span class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Tarif Mulai Dari</span>
+                <span class="text-base sm:text-lg font-extrabold text-primary">${formatRupiah(service.harga)}</span>
+              </div>
+              <span class="inline-flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
+                <span class="material-symbols-outlined text-[14px]">verified</span> Terverifikasi
+              </span>
+            </div>
+          </div>
+
+          <div class="pt-4 mt-4 border-t border-slate-100 relative z-10">
+            <a href="${theme.link}"
+               onclick="selectServiceCategory('${theme.actionCategory}'); return false;"
+               class="w-full py-3 sm:py-3.5 px-4 rounded-full ${theme.btnClass} text-xs sm:text-sm font-bold flex items-center justify-between shadow-md transition-all cursor-pointer">
+              <span class="truncate pr-2">${theme.btnText}</span>
+              <span class="w-7 h-7 rounded-full bg-current/15 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </span>
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateFilterUiState(allServices, category) {
+      const countAll = allServices.length;
+      const countMoving = allServices.filter(function (s) { return s.kategori === 'moving'; }).length;
+      const countCleaning = allServices.filter(function (s) { return s.kategori === 'cleaning'; }).length;
+
+      const allBadge = document.getElementById('countAllBadge');
+      const movingBadge = document.getElementById('countMovingBadge');
+      const cleaningBadge = document.getElementById('countCleaningBadge');
+      if (allBadge) allBadge.textContent = String(countAll);
+      if (movingBadge) movingBadge.textContent = String(countMoving);
+      if (cleaningBadge) cleaningBadge.textContent = String(countCleaning);
+
+      document.querySelectorAll('.catalog-filter-btn').forEach(function (btn) {
+        const isActive = btn.dataset.filterCategory === category;
+        btn.classList.toggle('bg-primary', isActive);
+        btn.classList.toggle('text-on-primary', isActive);
+        btn.classList.toggle('shadow-sm', isActive);
+        btn.classList.toggle('text-on-surface-variant', !isActive);
+        btn.classList.toggle('hover:text-on-surface', !isActive);
+        btn.classList.toggle('hover:bg-surface-container-high', !isActive);
+      });
+    }
+
+    function renderServicesCatalog(allServices, category) {
+      const grid = document.getElementById('servicesCatalogGrid');
+      const emptyState = document.getElementById('servicesEmptyState');
+      const totalCountEl = document.getElementById('servicesTotalCount');
+      const categoryLabelEl = document.getElementById('servicesActiveCategoryLabel');
+      if (!grid || !emptyState) return;
+
+      const normalizedCategory = ['all', 'moving', 'cleaning'].includes(category) ? category : 'all';
+      const filtered = normalizedCategory === 'all'
+        ? allServices
+        : allServices.filter(function (item) { return item.kategori === normalizedCategory; });
+
+      updateFilterUiState(allServices, normalizedCategory);
+
+      if (totalCountEl) {
+        totalCountEl.textContent = filtered.length + ' Layanan';
+      }
+      if (categoryLabelEl) {
+        categoryLabelEl.textContent = normalizedCategory === 'all'
+          ? 'Semua Layanan'
+          : (normalizedCategory === 'cleaning' ? 'Deep Cleaning' : 'Pindahan & Armada');
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        grid.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      grid.classList.remove('hidden');
+      grid.innerHTML = filtered.map(function (service, index) {
+        return buildServiceCardHtml(service, index);
+      }).join('');
+    }
+
+    // WEEK 13 - TASK 02: Fungsi async fetch() ke /api/services dengan loading & error handling
+    async function loadServicesCatalog(forceRefresh = false) {
+      const loadingEl = document.getElementById('servicesLoadingState');
+      const errorEl = document.getElementById('servicesErrorState');
+      const errorMsgEl = document.getElementById('servicesErrorMessage');
+
+      if (!forceRefresh && Array.isArray(cachedApiServices)) {
+        renderServicesCatalog(cachedApiServices, activeCatalogCategory);
+        return;
+      }
+
+      if (errorEl) errorEl.classList.add('hidden');
+      if (loadingEl) loadingEl.classList.remove('hidden');
+
+      try {
+        const response = await fetch(SHIFT_API_SERVICES_URL, {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json'
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error('Permintaan layanan gagal dengan status ' + response.status + '.');
+        }
+
+        const payload = await response.json();
+        const services = Array.isArray(payload?.data) ? payload.data : [];
+        cachedApiServices = services;
+
+        renderServicesCatalog(services, activeCatalogCategory);
+      } catch (error) {
+        if (errorMsgEl) {
+          errorMsgEl.textContent = 'Tidak dapat memuat daftar layanan terbaru saat ini. Silakan klik Coba Lagi.';
+        }
+        if (errorEl) errorEl.classList.remove('hidden');
+      } finally {
+        if (loadingEl) loadingEl.classList.add('hidden');
+      }
+    }
+
+    function handleCatalogCategoryClick(event, category) {
+      if (event) event.preventDefault();
+      activeCatalogCategory = ['all', 'moving', 'cleaning'].includes(category) ? category : 'all';
+
+      if (window.history && typeof window.history.replaceState === 'function') {
+        const nextUrl = '{{ url('/') }}?category=' + encodeURIComponent(activeCatalogCategory) + '#katalog-layanan';
+        window.history.replaceState(null, '', nextUrl);
+      }
+
+      loadServicesCatalog(false);
+      return false;
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadServicesCatalog(true);
+    });
   </script>
 
   <!-- Supabase JS SDK CDN -->

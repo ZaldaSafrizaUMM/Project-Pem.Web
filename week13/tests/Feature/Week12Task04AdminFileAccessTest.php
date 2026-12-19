@@ -269,7 +269,11 @@ class Week12Task04AdminFileAccessTest extends TestCase
             ->assertStatus(302);
 
         // 5. JWT API (/api/login & /api/services)
-        $this->getJson('/api/services')->assertStatus(401);
+        $this->getJson('/api/services')->assertStatus(200);
+        $this->postJson('/api/services', [
+            'nama'      => 'Tanpa Token',
+            'deskripsi' => 'Harus ditolak 401.',
+        ])->assertStatus(401);
 
         $login = $this->postJson('/api/login', [
             'email'    => 'pelanggan@shift.id',

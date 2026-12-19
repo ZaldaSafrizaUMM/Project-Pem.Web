@@ -39,43 +39,39 @@ class Week11Task02ProtectApiTest extends TestCase
     }
 
     /**
-     * Skenario 1 (Tanpa Token): Seluruh endpoint CRUD /api/services menolak request tanpa token dengan status 401.
+     * Skenario 1 (Tanpa Token): Endpoint mutasi CRUD /api/services (POST/PUT/DELETE) menolak request tanpa token dengan status 401.
      */
     public function test_all_service_endpoints_reject_requests_without_token(): void
     {
         $this->seed(ServiceSeeder::class);
         $service = Service::firstOrFail();
 
-        // 1. GET /api/services tanpa token
-        $this->getJson('/api/services')
-            ->assertStatus(401)
-            ->assertJson([
-                'message' => 'Unauthenticated. Token JWT tidak ditemukan atau tidak valid.',
-            ]);
+        // 1. GET /api/services & GET /api/services/{id} kini publik untuk katalog frontend (WEEK 13 - TASK 02)
+        $this->getJson('/api/services')->assertStatus(200);
+        $this->getJson('/api/services/' . $service->id)->assertStatus(200);
 
-        // 2. POST /api/services tanpa token
+        // 2. POST /api/services tanpa token -> 401
         $this->postJson('/api/services', [
             'nama'      => 'Jasa Pindahan Unauthenticated',
             'deskripsi' => 'Deskripsi tanpa token',
-        ])->assertStatus(401);
+        ])->assertStatus(401)
+          ->assertJson([
+              'message' => 'Unauthenticated. Token JWT tidak ditemukan atau tidak valid.',
+          ]);
 
-        // 3. GET /api/services/{id} tanpa token
-        $this->getJson('/api/services/' . $service->id)
-            ->assertStatus(401);
-
-        // 4. PUT /api/services/{id} tanpa token
+        // 3. PUT /api/services/{id} tanpa token -> 401
         $this->putJson('/api/services/' . $service->id, [
             'nama'      => 'Update Tanpa Token',
             'deskripsi' => 'Deskripsi update',
         ])->assertStatus(401);
 
-        // 5. DELETE /api/services/{id} tanpa token
+        // 4. DELETE /api/services/{id} tanpa token -> 401
         $this->deleteJson('/api/services/' . $service->id)
             ->assertStatus(401);
     }
 
     /**
-     * Skenario 2 (Token Invalid): Request dengan header Bearer token palsu/invalid ditolak dengan status 401.
+     * Skenario 2 (Token Invalid): Request mutasi dengan header Bearer token palsu/invalid ditolak dengan status 401.
      */
     public function test_request_with_invalid_token_is_rejected_with_401(): void
     {
@@ -86,7 +82,10 @@ class Week11Task02ProtectApiTest extends TestCase
         ];
 
         $this->withHeaders($invalidHeaders)
-            ->getJson('/api/services')
+            ->postJson('/api/services', [
+                'nama'      => 'Token Palsu',
+                'deskripsi' => 'Harus ditolak 401.',
+            ])
             ->assertStatus(401);
     }
 

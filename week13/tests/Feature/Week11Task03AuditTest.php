@@ -52,10 +52,19 @@ class Week11Task03AuditTest extends TestCase
 
     public function test_services_without_token_and_with_invalid_token_return_401(): void
     {
-        $this->getJson('/api/services')->assertStatus(401);
+        // GET /api/services terbuka untuk publik (WEEK 13 - TASK 02), sedangkan mutasi tetap 401
+        $this->getJson('/api/services')->assertStatus(200);
+
+        $this->postJson('/api/services', [
+            'nama'      => 'Tanpa Token',
+            'deskripsi' => 'Harus 401.',
+        ])->assertStatus(401);
 
         $this->withHeader('Authorization', 'Bearer invalidtoken123')
-            ->getJson('/api/services')
+            ->postJson('/api/services', [
+                'nama'      => 'Token Invalid',
+                'deskripsi' => 'Harus 401.',
+            ])
             ->assertStatus(401);
     }
 

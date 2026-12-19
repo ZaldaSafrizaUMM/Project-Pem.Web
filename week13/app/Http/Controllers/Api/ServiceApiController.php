@@ -3,9 +3,11 @@
  * =========================================================================
  * // WEEK 10 - TASK 03: BUILD RESTFUL API CONTROLLER (SHIFT PLATFORM)
  * // WEEK 11 - TASK 02: PROTECT SERVICE API WITH JWT MIDDLEWARE (auth:api)
+ * // WEEK 13 - TASK 02: PUBLIC READ (/api/services & /api/services/{id}) FOR FETCH API
  * Menyediakan 5 endpoint CRUD RESTful API berbasis JSON untuk resource
  * layanan SHIFT menggunakan Eloquent Model Service.
- * Seluruh endpoint kini diproteksi dengan middleware auth:api (JWT).
+ * Endpoint GET bersifat publik untuk katalog frontend, sedangkan POST/PUT/DELETE
+ * tetap diproteksi dengan middleware auth:api (JWT).
  * =========================================================================
  */
 
@@ -94,12 +96,16 @@ class ServiceApiController extends Controller
     }
 
     /**
-     * // WEEK 10 - TASK 03: GET /api/services
-     * Mengambil seluruh data layanan SHIFT dari database -> Status 200 OK.
+     * // WEEK 10 - TASK 03 & WEEK 13 - TASK 02: GET /api/services
+     * Mengambil seluruh data layanan SHIFT dari database (mendukung filter ?category=moving|cleaning) -> Status 200 OK.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $services = Service::all();
+        $category = strtolower(trim((string) $request->query('category', 'all')));
+
+        $services = in_array($category, ['moving', 'cleaning'], true)
+            ? Service::where('kategori', $category)->get()
+            : Service::all();
 
         return response()->json([
             'data' => $services,

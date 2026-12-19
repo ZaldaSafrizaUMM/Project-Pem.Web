@@ -29,21 +29,24 @@ Route::middleware('auth:api')->group(function () {
 });
 
 // =========================================================================
-// // WEEK 11 - TASK 02: PROTECT SERVICE API WITH JWT MIDDLEWARE (auth:api)
-// Lindungi seluruh endpoint CRUD layanan SHIFT menggunakan middleware JWT (auth:api):
-// - GET    /api/services          (Index - Ambil seluruh layanan)
-// - POST   /api/services          (Store - Tambah layanan baru)
-// - GET    /api/services/{id}     (Show - Ambil detail layanan)
-// - PUT    /api/services/{id}     (Update - Perbarui layanan)
-// - DELETE /api/services/{id}     (Destroy - Hapus layanan)
+// // WEEK 13 - TASK 02: CONSUME SERVICE API VIA FETCH API (PUBLIC READ)
+// // WEEK 11 - TASK 02: PROTECT SERVICE MUTATIONS WITH JWT MIDDLEWARE (auth:api)
+// Endpoint READ katalog layanan SHIFT dapat diakses publik oleh frontend:
+// - GET    /api/services          (Index - Ambil seluruh layanan, 200 OK)
+// - GET    /api/services/{service}(Show - Ambil detail layanan, 200/404)
 //
-// Target Proteksi:
-// - Tanpa token        -> Ditolak HTTP 401 Unauthorized
-// - Token invalid      -> Ditolak HTTP 401 Unauthorized
-// - Token valid        -> Diterima HTTP 200/201/200
+// Endpoint mutasi (CREATE, UPDATE, DELETE) tetap dilindungi JWT (auth:api):
+// - POST   /api/services          (Store - Tambah layanan baru)
+// - PUT    /api/services/{service}(Update - Perbarui layanan)
+// - DELETE /api/services/{service}(Destroy - Hapus layanan)
 // =========================================================================
+Route::get('/services', [ServiceApiController::class, 'index'])->name('api.services.index');
+Route::get('/services/{service}', [ServiceApiController::class, 'show'])->name('api.services.show');
+
 Route::middleware('auth:api')->group(function () {
-    // // WEEK 11 - TASK 02: Proteksi endpoint CRUD RESTful API Layanan SHIFT
-    Route::apiResource('services', ServiceApiController::class)->names('api.services');
+    // // WEEK 11 - TASK 02 & WEEK 13 - TASK 02: Proteksi mutasi CRUD RESTful API Layanan SHIFT
+    Route::post('/services', [ServiceApiController::class, 'store'])->name('api.services.store');
+    Route::match(['put', 'patch'], '/services/{service}', [ServiceApiController::class, 'update'])->name('api.services.update');
+    Route::delete('/services/{service}', [ServiceApiController::class, 'destroy'])->name('api.services.destroy');
 });
 
