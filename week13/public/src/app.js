@@ -12,8 +12,9 @@
  */
 
 // Supabase Cloud Credentials & Dynamic Client Initialization
-const SUPABASE_URL = 'https://ihyramlohtmngbuzmvgs.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloeXJhbWxvaHRtbmdidXptdmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwNjQxNTgsImV4cCI6MjEwNjY0MDE1OH0.DgTvZ555kpoRVXegx-MYJN8tzDyLs3w8TKYO61MtQFQ';
+// WEEK 13 - SWEEP: sumber data kini endpoint aplikasi sendiri (bukan layanan cloud lama)
+const SUPABASE_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/shift-api';
+const SUPABASE_ANON_KEY = 'shift-local';
 
 let supabaseClient = null;
 function getSupabaseClient() {
@@ -2831,16 +2832,21 @@ function updateLiveTrackingUI(isSimulatedStep = false) {
   // 5. Update Job Completion Verification Card & Order Completed Summary Card
   const completionCard = document.getElementById('jobCompletionCard');
   const summaryCard = document.getElementById('orderCompletedSummaryCard');
+  const reviewSummaryBox = document.getElementById('submittedReviewSummary');
+  const pendingReviewBox = document.getElementById('pendingReviewPrompt');
   const activeTicket = currentOrderId ? String(currentOrderId).replace(/^#/, '') : 'SHF-90214';
-  const isSelesai = (o && o.status_pesanan === 'selesai') || (stepIdx >= 5);
-  const storedReviewRaw = localStorage.getItem(`shift_feedback_${activeTicket}`) || localStorage.getItem('shift_latest_feedback') || (o && o.customer_feedback ? JSON.stringify(o.customer_feedback) : null);
+  const isOrderSelesai = Boolean(o && (o.status_pesanan === 'selesai' || o.status === 'Selesai Tuntas'));
+  // Jangan pakai fallback global shift_latest_feedback agar ulasan pesanan lama tidak bocor ke pesanan baru
+  const storedReviewRaw = localStorage.getItem(`shift_feedback_${activeTicket}`) || (o && o.customer_feedback ? JSON.stringify(o.customer_feedback) : null);
 
   if (completionCard && summaryCard) {
-    if (storedReviewRaw || (o && o.status_pesanan === 'selesai')) {
+    if (isOrderSelesai) {
       completionCard.classList.add('hidden');
       summaryCard.classList.remove('hidden');
 
       if (storedReviewRaw) {
+        if (reviewSummaryBox) reviewSummaryBox.classList.remove('hidden');
+        if (pendingReviewBox) pendingReviewBox.classList.add('hidden');
         try {
           const rev = typeof storedReviewRaw === 'string' ? JSON.parse(storedReviewRaw) : storedReviewRaw;
           const starDisplay = document.getElementById('summaryStarDisplay');
@@ -2856,10 +2862,20 @@ function updateLiveTrackingUI(isSimulatedStep = false) {
           if (commentDisplay && rev.comment) {
             commentDisplay.textContent = `"${rev.comment}"`;
           }
-          if (tagsDisplay && Array.isArray(rev.tags) && rev.tags.length > 0) {
-            tagsDisplay.innerHTML = rev.tags.map(t => `<span class="font-label-sm text-label-sm bg-primary/10 text-primary font-semibold px-2.5 py-0.5 rounded-full">${t}</span>`).join('');
+          if (tagsDisplay) {
+            if (Array.isArray(rev.tags) && rev.tags.length > 0) {
+              tagsDisplay.innerHTML = rev.tags.map(t => `<span class="font-label-sm text-label-sm bg-primary/10 text-primary font-semibold px-2.5 py-0.5 rounded-full">${t}</span>`).join('');
+              tagsDisplay.classList.remove('hidden');
+            } else {
+              tagsDisplay.innerHTML = '';
+              tagsDisplay.classList.add('hidden');
+            }
           }
         } catch(e){}
+      } else {
+        // Pesanan sudah dikonfirmasi selesai, tapi pelanggan belum memberi ulasan
+        if (reviewSummaryBox) reviewSummaryBox.classList.add('hidden');
+        if (pendingReviewBox) pendingReviewBox.classList.remove('hidden');
       }
     } else {
       summaryCard.classList.add('hidden');
@@ -3082,10 +3098,7 @@ window.closeRatingModal = function() {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
   }
-  const completionCard = document.getElementById('jobCompletionCard');
-  const summaryCard = document.getElementById('orderCompletedSummaryCard');
-  if (completionCard) completionCard.classList.add('hidden');
-  if (summaryCard) summaryCard.classList.remove('hidden');
+  updateLiveTrackingUI();
 };
 
 // 6. Interactive Star Rating Handlers
@@ -3182,10 +3195,13 @@ window.submitCrewRating = async function() {
     console.warn('submitCrewRating error:', e);
   }
 
-  // Store in LocalStorage for persistent display across sessions
+  // Store in LocalStorage per-ticket for persistent display
   const cleanTicket = String(activeTicket).replace(/^#/, '');
   localStorage.setItem(`shift_feedback_${cleanTicket}`, JSON.stringify(feedbackPayload));
-  localStorage.setItem('shift_latest_feedback', JSON.stringify(feedbackPayload));
+  if (state.activeOrder) {
+    state.activeOrder.customer_feedback = feedbackPayload;
+    saveStateToStorage();
+  }
 
   showToast("Terima kasih! Ulasan Anda telah terkirim kepada kru.", "success");
 
@@ -3195,6 +3211,12 @@ window.submitCrewRating = async function() {
   }
 
   window.closeRatingModal();
+
+  // Ensure review block is visible and tags are synced
+  const reviewSummaryBox = document.getElementById('submittedReviewSummary');
+  const pendingReviewBox = document.getElementById('pendingReviewPrompt');
+  if (reviewSummaryBox) reviewSummaryBox.classList.remove('hidden');
+  if (pendingReviewBox) pendingReviewBox.classList.add('hidden');
 
   // Populate Submitted Review Summary
   const starDisplay = document.getElementById('summaryStarDisplay');
@@ -3210,8 +3232,14 @@ window.submitCrewRating = async function() {
   if (commentDisplay) {
     commentDisplay.textContent = `"${feedbackPayload.comment}"`;
   }
-  if (tagsDisplay && feedbackPayload.tags.length > 0) {
-    tagsDisplay.innerHTML = feedbackPayload.tags.map(t => `<span class="font-label-sm text-label-sm bg-primary/10 text-primary font-semibold px-2.5 py-0.5 rounded-full">${t}</span>`).join('');
+  if (tagsDisplay) {
+    if (feedbackPayload.tags.length > 0) {
+      tagsDisplay.innerHTML = feedbackPayload.tags.map(t => `<span class="font-label-sm text-label-sm bg-primary/10 text-primary font-semibold px-2.5 py-0.5 rounded-full">${t}</span>`).join('');
+      tagsDisplay.classList.remove('hidden');
+    } else {
+      tagsDisplay.innerHTML = '';
+      tagsDisplay.classList.add('hidden');
+    }
   }
 
   // Update Header Badges
@@ -3499,30 +3527,42 @@ window.navigateToPayment = async function() {
     ctaBtn.disabled = true;
     ctaBtn.innerHTML = `
       <span class="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>
-      <span>Menyimpan Pesanan ke Supabase...</span>
+      <span>Menyimpan Pesanan...</span>
     `;
   }
 
-  showToast('Menyimpan baris pesanan pindahan ke Supabase Cloud...', 'info');
+  showToast('Menyimpan pesanan pindahan Anda...', 'info');
 
   const ticketNumber = (window.ShiftCore ? window.ShiftCore.generateTicketNumber('moving') : `#SHF-${Date.now().toString().slice(-6)}`);
 
+  // // WEEK 13 - SPLIT MITRA PORTAL: sertakan info lantai/tangga/lift barang untuk Portal Mitra Pindahan
+  const pFloorInfo = `Asal Lt. ${state.pindahan.pickupFloor || 1} (${state.pindahan.pickupFacility === 'lift' ? 'Lift' : 'Tangga'}) • Tujuan Lt. ${state.pindahan.dropoffFloor || 1} (${state.pindahan.dropoffFacility === 'lift' ? 'Lift' : 'Tangga'}) • ${state.pindahan.helpersCount || 0} Helper`;
   const orderPayload = {
     nomor_tiket: ticketNumber,
     kategori_layanan: 'moving',
     total_biaya: state.pindahan.total,
     metode_pembayaran: method === 'bank' ? 'bank_transfer' : 'qris',
     status_pesanan: 'menunggu_pembayaran',
+    service_name: "Pindahan Barang Kos / Apartemen",
     serviceName: "Pindahan Barang Kos / Apartemen",
     serviceType: "Pindahan Barang (Kos/Apartemen)",
+    pickup_address: state.pindahan.pickupAddress,
+    dropoff_address: state.pindahan.dropoffAddress,
     pickupAddress: state.pindahan.pickupAddress,
     dropoffAddress: state.pindahan.dropoffAddress,
+    pickupFloor: state.pindahan.pickupFloor || 1,
+    pickupFacility: state.pindahan.pickupFacility || 'tangga',
+    dropoffFloor: state.pindahan.dropoffFloor || 1,
+    dropoffFacility: state.pindahan.dropoffFacility || 'tangga',
+    floor_info: pFloorInfo,
     pickupDate: state.pindahan.pickupDate,
     pickupTime: state.pindahan.pickupTime,
+    schedule: [state.pindahan.pickupDate, state.pindahan.pickupTime].filter(Boolean).join(', '),
     subtotal: state.pindahan.subtotal,
     discount: state.pindahan.discount,
     notes: state.pindahan.notes || '',
     mitraName: state.pindahan.vehicleObj?.driver || "Budi Santoso",
+    vehicle_name: state.pindahan.vehicleObj?.name || "Pick-up Box",
     vehicleName: state.pindahan.vehicleObj?.name || "Pick-up Box",
     vehiclePlate: state.pindahan.vehicleObj?.plate || "AB 1420 YK"
   };
@@ -3844,13 +3884,13 @@ window.navigateToCleaningPayment = async function() {
     ctaBtn.disabled = true;
     ctaBtn.innerHTML = `
       <span class="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>
-      <span>Menyimpan Pesanan ke Supabase...</span>
+      <span>Menyimpan Pesanan...</span>
     `;
   }
 
-  showToast('Membuat baris pesanan cleaning di Supabase Cloud...', 'info');
+  showToast('Menyimpan pesanan bersih-bersih Anda...', 'info');
 
-  // --- PAYLOAD UNTUK DATABASE SUPABASE & SESSIONSTORAGE ---
+  // // WEEK 13 - SPLIT MITRA PORTAL: sertakan info ruangan/paket (1 lokasi) untuk Portal Mitra Bersih-Bersih
   const payload = {
     nomor_tiket: ticketNumber,
     kategori_layanan: 'cleaning',
@@ -3858,19 +3898,24 @@ window.navigateToCleaningPayment = async function() {
     metode_pembayaran: method === 'bank' ? 'bank_transfer' : 'qris',
     status_pesanan: 'menunggu_pembayaran',
     serviceType: 'Jasa Bersih-Bersih (Cleaning)',
-    serviceName: 'Deep Clean & Sanitasi Hunian',
+    service_name: `Deep Cleaning: ${housingInfo.name}`,
+    serviceName: `Deep Cleaning: ${housingInfo.name}`,
     serviceCategory: 'cleaning',
     packageLabel: housingInfo.name,
     stainLevel: stainInfo.name,
     addonsList: addonsList,
+    room_info: servicePackageLabel + (housingInfo.desc ? ` (${housingInfo.desc})` : ''),
     orderId: ticketNumber,
     totalPrice: c.total,
     subtotal: c.subtotal,
     discount: c.vipDiscount,
     cleaner: c.cleaner || 'Siti Maryam & Rekan',
+    pickup_address: c.address,
+    dropoff_address: '',
     address: c.address,
     cleanDate: c.cleanDate,
     cleanTime: c.cleanTime,
+    schedule: [c.cleanDate, c.cleanTime].filter(Boolean).join(', '),
     notes: c.notes || ''
   };
 
@@ -4215,8 +4260,14 @@ window.openGoogleMaps = function() {
   window.open(`https://www.google.com/maps/search/?api=1&query=${origin}`, '_blank');
 };
 
-window.openWhatsAppCS = function() {
-  window.open(`https://wa.me/6281234567890?text=Halo%20CS%20SHIFT,%20saya%20butuh%20bantuan%20terkait%20pesanan%20saya`, '_blank');
+window.openWhatsAppCS = function(topic) {
+  const messages = {
+    klaim: 'Halo CS SHIFT, saya ingin mengajukan klaim garansi/asuransi barang. Nomor tiket pesanan: ',
+    jadwal: 'Halo CS SHIFT, saya ingin mengubah jadwal pesanan. Nomor tiket pesanan: ',
+    pembayaran: 'Halo CS SHIFT, saya mengalami kendala pembayaran/faktur. Nomor tiket pesanan: '
+  };
+  const text = (typeof topic === 'string' && messages[topic]) ? messages[topic] : 'Halo CS SHIFT, saya butuh bantuan terkait pesanan saya';
+  window.open(`https://wa.me/6281234567890?text=${encodeURIComponent(text)}`, '_blank');
 };
 
 window.openWhatsAppMitra = function() {
@@ -5697,7 +5748,7 @@ async function uploadFileToSupabaseStorage(file, docName, userId) {
 
   const client = getSupabaseClient();
   if (!client) {
-    return `https://ihyramlohtmngbuzmvgs.supabase.co/storage/v1/object/public/dokumen-mitra/${fileName}`;
+    return `${SUPABASE_URL}/storage/v1/object/public/dokumen-mitra/${fileName}`;
   }
 
   try {
@@ -5709,11 +5760,11 @@ async function uploadFileToSupabaseStorage(file, docName, userId) {
       const { data: publicUrlData } = client.storage
         .from('dokumen-mitra')
         .getPublicUrl(data.path);
-      return publicUrlData ? publicUrlData.publicUrl : `https://ihyramlohtmngbuzmvgs.supabase.co/storage/v1/object/public/dokumen-mitra/${fileName}`;
+      return publicUrlData ? publicUrlData.publicUrl : `${SUPABASE_URL}/storage/v1/object/public/dokumen-mitra/${fileName}`;
     }
-    return `https://ihyramlohtmngbuzmvgs.supabase.co/storage/v1/object/public/dokumen-mitra/${fileName}`;
+    return `${SUPABASE_URL}/storage/v1/object/public/dokumen-mitra/${fileName}`;
   } catch (err) {
-    return `https://ihyramlohtmngbuzmvgs.supabase.co/storage/v1/object/public/dokumen-mitra/${fileName}`;
+    return `${SUPABASE_URL}/storage/v1/object/public/dokumen-mitra/${fileName}`;
   }
 }
 
@@ -6582,103 +6633,55 @@ let activeHistoryFilter = 'all';
 // Menghubungkan aplikasi SHIFT ke endpoint REST API & mem-parsing data JSON
 // =========================================================================
 window.loadOrdersFromSupabase = async function() {
-  const loggedInJson = sessionStorage.getItem('shift_logged_in_user') || 
-                        localStorage.getItem('shift_logged_in_user') || 
-                        sessionStorage.getItem('shift_user') || 
-                        localStorage.getItem('shift_user');
-  if (!loggedInJson) {
-    console.warn('🔒 [History] Tidak ada sesi login aktif, mengarahkan ke auth.html...');
-    window.location.replace('/login');
-    return;
-  }
-  let activeUser = null;
-  try { activeUser = JSON.parse(loggedInJson); } catch(e){}
-  if (!activeUser || !activeUser.id) {
-    window.location.replace('/login');
-    return;
-  }
-
-  const activeUserId = activeUser.id;
-  const isStaff = (activeUser.role && activeUser.role.startsWith('mitra_'));
-  const idField = isStaff ? 'mitra_id' : 'customer_id';
-
-  console.log(`📤 [History] Querying orders from Supabase strictly for ${idField} = ${activeUserId} (${activeUser.nama_lengkap || activeUser.name || 'User'})...`);
-  let ordersList = [];
-  let fetchError = null;
+  // Nama fungsi dipertahankan agar pemanggil lama tetap bekerja; sumber data kini endpoint aplikasi aktif.
+  const container = document.getElementById('orderCardsContainer');
 
   // =========================================================================
   // WEEK 4 - TASK 03: Handle API State (Loading Spinner, Success Data, Error Handling & Tombol Coba Lagi)
   // Mengelola feedback visual saat loading, data berhasil dimuat, dan tombol retry saat error
   // =========================================================================
-  const container = document.getElementById('orderCardsContainer');
-  if (container && (!state || !state.allOrders || state.allOrders.length === 0)) {
+  if (container) {
     container.innerHTML = `
       <div class="col-span-full py-16 flex flex-col items-center justify-center text-center gap-4 bg-surface-container-lowest/80 rounded-3xl border border-slate-100 shadow-sm">
         <div class="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-        <p class="text-sm font-semibold text-on-surface-variant">Memuat riwayat pesanan dari REST API Supabase...</p>
+        <p class="text-sm font-semibold text-on-surface-variant">Memuat riwayat pesanan Anda...</p>
       </div>
     `;
   }
 
-  // 1. Strict Query via Supabase JS Client
-  const client = getSupabaseClient();
-  if (client) {
-    try {
-      const res = await client.from('orders')
-        .select('*')
-        .eq(idField, activeUserId)
-        .order('updated_at', { ascending: false });
+  // =========================================================================
+  // WEEK 4 - TASK 01: Connect to API (Fetch API & Parsing JSON)
+  // Menghubungkan aplikasi SHIFT ke endpoint REST API & mem-parsing data JSON
+  // =========================================================================
+  const headers = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+  const token = localStorage.getItem('access_token');
+  if (token) headers['Authorization'] = 'Bearer ' + token;
 
-      if (!res.error && Array.isArray(res.data)) {
-        ordersList = res.data;
-        console.log(`✅ [History] Loaded ${ordersList.length} scoped orders from Supabase Client:`, ordersList);
-      } else if (res.error) {
-        console.warn('⚠️ Supabase JS SDK scoped query error:', res.error.message);
-        fetchError = res.error;
-      }
-    } catch (err) {
-      console.warn('⚠️ Supabase JS SDK query exception:', err);
-      fetchError = err;
+  let finalOrders = null;
+  let fetchError = null;
+  try {
+    const res = await fetch('/orders/mine', { method: 'GET', headers, credentials: 'same-origin' });
+    if (res.status === 401) {
+      window.location.replace('/login');
+      return;
     }
+    if (!res.ok) throw new Error('Server merespons dengan status ' + res.status);
+    const json = await res.json();
+    finalOrders = Array.isArray(json.data) ? json.data : [];
+  } catch (err) {
+    fetchError = err;
+    console.warn('⚠️ [History] Gagal memuat riwayat pesanan:', err);
   }
 
-  // 2. Direct REST Fallback STRICTLY scoped to user ID (Never dump the whole table)
-  if (ordersList.length === 0 && window.ShiftCore && typeof window.ShiftCore.supabaseRest === 'function') {
-    try {
-      const restData = await window.ShiftCore.supabaseRest(`orders?${idField}=eq.${encodeURIComponent(activeUserId)}&order=updated_at.desc`, { method: 'GET' });
-      if (Array.isArray(restData)) {
-        ordersList = restData;
-        console.log(`✅ [History] Loaded ${ordersList.length} scoped orders from Supabase REST:`, ordersList);
-        fetchError = null;
-      }
-    } catch (restErr) {
-      console.warn('⚠️ REST history query fallback notice:', restErr);
-      if (!fetchError) fetchError = restErr;
-    }
-  }
-
-  // 3. SessionStorage fallback ONLY if the cached order belongs strictly to this user
-  if (ordersList.length === 0) {
-    try {
-      const cached = sessionStorage.getItem('currentOrderData') || sessionStorage.getItem('shift_active_order');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && (parsed.customer_id === activeUserId || parsed.mitra_id === activeUserId)) {
-          ordersList = [parsed];
-          fetchError = null;
-        }
-      }
-    } catch(e){}
-  }
-
-  const finalOrders = ordersList || [];
-  if (state) state.allOrders = finalOrders;
+  if (state) state.allOrders = finalOrders || [];
 
   // =========================================================================
   // WEEK 4 - TASK 03: Handle API State (Loading Spinner, Success Data, Error Handling & Tombol Coba Lagi)
   // Mengelola feedback visual saat loading, data berhasil dimuat, dan tombol retry saat error
   // =========================================================================
-  if (finalOrders.length === 0 && fetchError) {
+  if (fetchError) {
+    // Kartu ringkasan tidak boleh menampilkan angka palsu saat data gagal dimuat
+    window.updateHistoryMetrics(null);
     if (container) {
       container.innerHTML = `
         <div class="col-span-full p-8 text-center bg-surface-container-lowest/90 rounded-3xl border border-error/30 shadow-sm flex flex-col items-center justify-center gap-4">
@@ -6686,8 +6689,8 @@ window.loadOrdersFromSupabase = async function() {
             <span class="material-symbols-outlined text-[32px]">cloud_off</span>
           </div>
           <div>
-            <h3 class="font-bold text-lg text-on-surface mb-1">Gagal Memuat Riwayat Pesanan dari REST API</h3>
-            <p class="text-xs text-on-surface-variant max-w-md">Terjadi kendala koneksi ke server Supabase Cloud (${fetchError.message || 'Koneksi terputus'}). Silakan klik tombol di bawah untuk mencoba kembali.</p>
+            <h3 class="font-bold text-lg text-on-surface mb-1">Riwayat pesanan belum dapat dimuat</h3>
+            <p class="text-xs text-on-surface-variant max-w-md">Terjadi kendala koneksi ke server. Data ringkasan di atas belum ditampilkan agar tidak menyesatkan. Silakan coba lagi.</p>
           </div>
           <button onclick="window.loadOrdersFromSupabase()" class="px-6 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary font-bold text-xs shadow-md transition-all cursor-pointer flex items-center gap-2">
             <span class="material-symbols-outlined text-[16px]">refresh</span>
@@ -6695,8 +6698,8 @@ window.loadOrdersFromSupabase = async function() {
           </button>
         </div>
       `;
-      return;
     }
+    return;
   }
 
   // =========================================================================
@@ -6712,6 +6715,19 @@ window.loadOrdersFromSupabase = async function() {
 // Merender data hasil API secara dinamis ke elemen DOM antarmuka aplikasi
 // =========================================================================
 window.updateHistoryMetrics = function(orders) {
+  // orders === null berarti pemuatan data gagal: tampilkan placeholder netral, bukan angka 0 yang menyesatkan
+  const unknown = (orders === null || orders === undefined);
+  if (unknown) {
+    const dash = '—';
+    const c = document.querySelector('.js-metric-completed'); if (c) c.textContent = dash;
+    const r = document.querySelector('.js-metric-running'); if (r) r.textContent = dash;
+    const s = document.querySelector('.js-metric-saved'); if (s) s.textContent = dash;
+    const p = document.querySelector('.js-metric-points'); if (p) p.textContent = dash;
+    const note = document.querySelector('.js-metric-running-note'); if (note) note.textContent = 'Data belum dapat dimuat';
+    const bar = document.querySelector('.js-metric-running-bar'); if (bar) bar.style.width = '0%';
+    document.querySelectorAll('.filter-tab').forEach(t => { t.textContent = t.textContent.replace(/\(\d+\)/, '(–)'); });
+    return;
+  }
   const safeOrders = orders || [];
   const completedOrders = safeOrders.filter(o => {
     const st = (o.status_pesanan || o.status || '').toLowerCase();
@@ -6719,7 +6735,7 @@ window.updateHistoryMetrics = function(orders) {
   });
   const runningOrders = safeOrders.filter(o => {
     const st = (o.status_pesanan || o.status || '').toLowerCase();
-    return st === 'diproses' || st === 'menunggu_pembayaran' || st === 'otw' || st === 'running' || st === 'proses';
+    return st === 'diproses' || st === 'menunggu_pembayaran' || st === 'menuju_lokasi' || st === 'sedang_dikerjakan' || st === 'otw' || st === 'running' || st === 'proses';
   });
   const cancelledOrders = safeOrders.filter(o => {
     const st = (o.status_pesanan || o.status || '').toLowerCase();
@@ -6735,12 +6751,16 @@ window.updateHistoryMetrics = function(orders) {
   if (metricRunning) {
     metricRunning.textContent = runningOrders.length > 0 ? `${runningOrders.length} Aktif` : `0 Aktif`;
   }
+  const runNote = document.querySelector('.js-metric-running-note');
+  if (runNote) runNote.textContent = runningOrders.length > 0 ? 'Transaksi sedang berlangsung' : 'Belum ada transaksi berlangsung';
+  const runBar = document.querySelector('.js-metric-running-bar');
+  if (runBar) runBar.style.width = safeOrders.length > 0 ? `${Math.round((runningOrders.length / safeOrders.length) * 100)}%` : '0%';
 
   // Calculate total transactions & VIP points
   const totalBiaya = safeOrders.reduce((sum, o) => sum + (Number(o.total_biaya || o.total_price) || 0), 0);
   if (metricSaved) {
     const savedAmount = Math.round(totalBiaya * 0.15);
-    metricSaved.textContent = totalBiaya > 0 ? `Rp ${savedAmount.toLocaleString('id-ID')}` : 'Saldo Rp 0';
+    metricSaved.textContent = `Rp ${savedAmount.toLocaleString('id-ID')}`;
   }
   if (metricPoints) {
     const points = Math.floor(totalBiaya / 10000);
@@ -6769,7 +6789,7 @@ window.filterOrdersList = function() {
     const st = (order.status_pesanan || order.status || 'menunggu_pembayaran').toLowerCase();
     let matchesStatus = true;
     if (activeHistoryFilter === 'running') {
-      matchesStatus = (st === 'otw' || st === 'running' || st === 'proses' || st === 'diproses' || st === 'menunggu_pembayaran');
+      matchesStatus = (st === 'otw' || st === 'running' || st === 'proses' || st === 'diproses' || st === 'menunggu_pembayaran' || st === 'menuju_lokasi' || st === 'sedang_dikerjakan');
     } else if (activeHistoryFilter === 'completed') {
       matchesStatus = (st === 'selesai' || st === 'completed');
     } else if (activeHistoryFilter === 'cancelled') {
@@ -6838,7 +6858,7 @@ window.renderOrdersHistoryGrid = function(orders) {
     const status = (order.status_pesanan || order.status || 'menunggu_pembayaran').toLowerCase();
     
     const isWaitingPayment = status === 'menunggu_pembayaran';
-    const isProcessing = status === 'diproses' || status === 'otw' || status === 'running' || status === 'proses';
+    const isProcessing = status === 'diproses' || status === 'menuju_lokasi' || status === 'sedang_dikerjakan' || status === 'otw' || status === 'running' || status === 'proses';
     const isCompleted = status === 'selesai' || status === 'completed';
     const isCancelled = status === 'dibatalkan' || status === 'cancelled';
 
@@ -7101,7 +7121,7 @@ window.downloadReceipt = function(orderId) {
 if (typeof window !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('orderCardsContainer') || document.getElementById('orderFilterTabs')) {
-      window.loadOrdersFromSupabase();
+      // Pemuatan data awal sudah dipicu oleh initHistoryEngine(); cukup pasang listener tambahan di sini.
 
       // Filter tabs event listener
       const filterTabs = document.querySelectorAll('.filter-tab');

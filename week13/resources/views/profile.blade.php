@@ -1,14 +1,17 @@
 @php
     $roleKey = strtolower((string) ($authUser['role'] ?? 'pelanggan'));
-    $roleLabel = match ($roleKey) {
-        'admin' => 'Administrator Command Center',
-        'mitra' => 'Mitra Kerja Lapangan SHIFT',
-        default => 'Pelanggan SHIFT',
+    $isMitraRole = str_starts_with($roleKey, 'mitra');
+    $mitraCategory = $isMitraRole ? \App\Http\Controllers\MitraPortalController::resolveMitraCategory($authUser) : null;
+    $roleLabel = match (true) {
+        $roleKey === 'admin'                         => 'Administrator Command Center',
+        $isMitraRole && $mitraCategory === 'cleaning' => 'Mitra Bersih-Bersih SHIFT',
+        $isMitraRole                                  => 'Mitra Pindahan SHIFT',
+        default                                       => 'Pelanggan SHIFT',
     };
-    $roleBadgeClass = match ($roleKey) {
-        'admin' => 'bg-secondary-container text-on-secondary-container',
-        'mitra' => 'bg-tertiary-fixed text-tertiary',
-        default => 'bg-primary-fixed text-primary',
+    $roleBadgeClass = match (true) {
+        $roleKey === 'admin' => 'bg-secondary-container text-on-secondary-container',
+        $isMitraRole         => 'bg-tertiary-fixed text-tertiary',
+        default              => 'bg-primary-fixed text-primary',
     };
     $initial = strtoupper(substr(trim($authUser['name'] ?? 'U'), 0, 1));
 @endphp
@@ -174,10 +177,11 @@
             <span class="material-symbols-outlined text-[19px]">admin_panel_settings</span>
             <span>Buka Panel Admin</span>
           </a>
-        @elseif ($roleKey === 'mitra')
-          <a href="{{ asset('mitra-portal.html') }}" class="px-5 py-3 rounded-full bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container text-xs sm:text-sm font-extrabold shadow-md transition-all flex items-center gap-2">
-            <span class="material-symbols-outlined text-[19px]">engineering</span>
-            <span>Buka Portal Mitra</span>
+        @elseif ($isMitraRole)
+          @php $mitraRoute = $mitraCategory === 'cleaning' ? route('mitra.bersih') : route('mitra.pindahan'); @endphp
+          <a href="{{ $mitraRoute }}" class="px-5 py-3 rounded-full bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container text-xs sm:text-sm font-extrabold shadow-md transition-all flex items-center gap-2">
+            <span class="material-symbols-outlined text-[19px]">{{ $mitraCategory === 'cleaning' ? 'cleaning_services' : 'local_shipping' }}</span>
+            <span>{{ $mitraCategory === 'cleaning' ? 'Portal Mitra Bersih-Bersih' : 'Portal Mitra Pindahan' }}</span>
           </a>
         @else
           <a href="{{ url('/') }}#katalog-layanan" class="px-5 py-3 rounded-full bg-primary hover:bg-primary-container text-on-primary text-xs sm:text-sm font-extrabold shadow-md transition-all flex items-center gap-2">

@@ -13,7 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // WEEK 13 - SWEEP: endpoint data kompatibel-REST dipanggil via fetch() dari halaman statis (tanpa token CSRF Blade)
+        $middleware->validateCsrfTokens(except: ['shift-api/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

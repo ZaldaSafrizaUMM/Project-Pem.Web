@@ -188,7 +188,7 @@
           <span class="material-symbols-outlined text-[15px]">bolt</span>
           Akses Cepat Akun Terdaftar
         </span>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"
             onclick="fillLogin('pelanggan@shift.id', 'pelanggan123')"
@@ -203,8 +203,17 @@
             onclick="fillLogin('budi.santoso@shift.id', 'mitra123')"
             class="p-2.5 rounded-xl bg-white hover:bg-secondary-fixed/40 border border-slate-200 text-left transition-all cursor-pointer"
           >
-            <span class="font-extrabold text-secondary block text-[11px]">2. Mitra Kerja</span>
+            <span class="font-extrabold text-secondary block text-[11px]">2. Mitra Pindahan</span>
             <span class="font-mono text-[10px] text-slate-500 block truncate">budi.santoso@shift.id</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="fillLogin('siti.maryam@shift.id', 'mitra123')"
+            class="p-2.5 rounded-xl bg-white hover:bg-tertiary-fixed/50 border border-slate-200 text-left transition-all cursor-pointer"
+          >
+            <span class="font-extrabold text-tertiary block text-[11px]">3. Mitra Bersih-Bersih</span>
+            <span class="font-mono text-[10px] text-slate-500 block truncate">siti.maryam@shift.id</span>
           </button>
 
           <button
@@ -212,7 +221,7 @@
             onclick="fillLogin('admin@shift.id', 'shiftadmin123')"
             class="p-2.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 text-left transition-all cursor-pointer"
           >
-            <span class="font-extrabold text-emerald-700 block text-[11px]">3. Admin (Invite)</span>
+            <span class="font-extrabold text-emerald-700 block text-[11px]">4. Admin (Invite)</span>
             <span class="font-mono text-[10px] text-slate-500 block truncate">admin@shift.id</span>
           </button>
         </div>

@@ -19,13 +19,15 @@ export const connectToApi = async (endpoint, options = {}) => {
   if (window.ShiftCore && typeof window.ShiftCore.supabaseRest === 'function') {
     return await window.ShiftCore.supabaseRest(endpoint, options);
   }
-  const SUPABASE_URL = 'https://ihyramlohtmngbuzmvgs.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloeXJhbWxvaHRtbmdidXptdmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwNjQxNTgsImV4cCI6MjEwNjY0MDE1OH0.DgTvZ555kpoRVXegx-MYJN8tzDyLs3w8TKYO61MtQFQ';
+  // WEEK 13 - SWEEP: sumber data kini endpoint aplikasi sendiri (bukan layanan cloud lama)
+const SUPABASE_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/shift-api';
+  const SUPABASE_ANON_KEY = 'shift-local';
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
     ...options,
     headers: {
       'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Authorization': `Bearer ${(typeof localStorage !== 'undefined' && localStorage.getItem('access_token')) || SUPABASE_ANON_KEY}`,
+      'Accept': 'application/json',
       'Content-Type': 'application/json',
       ...(options.headers || {})
     }

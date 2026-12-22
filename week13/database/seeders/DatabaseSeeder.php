@@ -29,12 +29,23 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        // // WEEK 13 - SPLIT MITRA PORTAL: pisahkan akun default Mitra Pindahan & Mitra Bersih-Bersih
         User::updateOrCreate(
             ['email' => 'budi.santoso@shift.id'],
             [
                 'name'     => 'Budi Santoso',
                 'phone'    => '0812-3456-7801',
-                'role'     => 'mitra',
+                'role'     => 'mitra_driver',
+                'password' => Hash::make('mitra123'),
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'siti.maryam@shift.id'],
+            [
+                'name'     => 'Siti Maryam',
+                'phone'    => '0813-8899-1122',
+                'role'     => 'mitra_cleaner',
                 'password' => Hash::make('mitra123'),
             ]
         );

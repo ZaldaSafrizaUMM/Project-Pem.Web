@@ -63,8 +63,14 @@ class AuthController extends Controller
     {
         $authUser = $this->currentAuthUser();
         if ($authUser) {
-            if (($authUser['role'] ?? '') === 'admin') {
+            $role = strtolower((string) ($authUser['role'] ?? ''));
+            if ($role === 'admin') {
                 return redirect()->route('admin.services.index');
+            }
+            // // WEEK 13 - SPLIT MITRA PORTAL: arahkan mitra ke portal sesuai kategorinya
+            if (str_starts_with($role, 'mitra')) {
+                $cat = MitraPortalController::resolveMitraCategory($authUser);
+                return redirect()->route($cat === 'cleaning' ? 'mitra.bersih' : 'mitra.pindahan');
             }
             return redirect()->route('shift.home');
         }
@@ -174,6 +180,30 @@ class AuthController extends Controller
                     ->with('success', "Selamat datang di Admin Command Center, {$user->name}!");
             }
 
+            // // WEEK 13 - SPLIT MITRA PORTAL: pengguna berperan mitra otomatis diarahkan ke portal kategori masing-masing
+            if (str_starts_with($role, 'mitra')) {
+                $normalizedRole = MitraPortalController::normalizeMitraRole([
+                    'email' => $user->email,
+                    'role'  => $role,
+                ]);
+                $category = MitraPortalController::resolveMitraCategory([
+                    'email' => $user->email,
+                    'role'  => $normalizedRole,
+                ]);
+                session([
+                    'shift_auth_user' => [
+                        'id'    => $user->id,
+                        'name'  => $user->name,
+                        'email' => $user->email,
+                        'phone' => $user->phone,
+                        'role'  => $normalizedRole,
+                    ],
+                ]);
+                $targetRoute = $category === 'cleaning' ? 'mitra.bersih' : 'mitra.pindahan';
+                return redirect()->route($targetRoute)
+                    ->with('success', "Selamat datang kembali, {$user->name}!");
+            }
+
             return redirect()->route('shift.home')
                 ->with('success', "Selamat datang kembali di SHIFT, {$user->name}!");
         }
@@ -184,18 +214,44 @@ class AuthController extends Controller
             ->first();
 
         if ($mitraApp && ($password === 'mitra123' || $password === $mitraApp->no_hp)) {
+            // // WEEK 13 - SPLIT MITRA PORTAL: tentukan role spesifik (mitra_cleaner vs mitra_driver) & terbitkan JWT
+            $skill = strtolower((string) $mitraApp->bidang_keahlian);
+            $isCleaner = (str_contains($skill, 'clean') || str_contains($skill, 'bersih'))
+                && !str_contains($skill, 'pindah')
+                && !str_contains($skill, 'keduanya');
+            $mitraRole = $isCleaner ? 'mitra_cleaner' : 'mitra_driver';
+
+            $mitraUser = User::updateOrCreate(
+                ['email' => strtolower($mitraApp->email)],
+                [
+                    'name'     => $mitraApp->nama_lengkap,
+                    'phone'    => $mitraApp->no_hp,
+                    'role'     => $mitraRole,
+                    'password' => Hash::make('mitra123'),
+                ]
+            );
+            Auth::login($mitraUser);
+
+            $jwtToken = null;
+            try {
+                $jwtToken = auth('api')->login($mitraUser);
+            } catch (\Throwable $e) {
+                $jwtToken = null;
+            }
+
             session([
+                'shift_jwt_token' => $jwtToken,
                 'shift_auth_user' => [
-                    'id'     => $mitraApp->id,
+                    'id'     => $mitraUser->id,
                     'name'   => $mitraApp->nama_lengkap,
                     'email'  => $mitraApp->email,
                     'phone'  => $mitraApp->no_hp,
-                    'role'   => 'mitra',
+                    'role'   => $mitraRole,
                     'status' => $mitraApp->status,
                 ],
             ]);
 
-            return redirect()->route('shift.home')
+            return redirect()->route($isCleaner ? 'mitra.bersih' : 'mitra.pindahan')
                 ->with('success', "Selamat datang kembali, Mitra {$mitraApp->nama_lengkap}!");
         }
 

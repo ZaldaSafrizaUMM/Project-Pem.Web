@@ -14,8 +14,9 @@
   'use strict';
 
   // 1. Supabase Cloud Credentials
-  const SUPABASE_URL = 'https://ihyramlohtmngbuzmvgs.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloeXJhbWxvaHRtbmdidXptdmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwNjQxNTgsImV4cCI6MjEwNjY0MDE1OH0.DgTvZ555kpoRVXegx-MYJN8tzDyLs3w8TKYO61MtQFQ';
+  // WEEK 13 - SWEEP: sumber data kini endpoint aplikasi sendiri (bukan layanan cloud lama)
+const SUPABASE_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/shift-api';
+  const SUPABASE_ANON_KEY = 'shift-local';
   const STORAGE_BUCKET = 'dokumen-mitra';
 
   // 2. Global Supabase Client Initialization (Singleton)
@@ -48,7 +49,8 @@
     const url = `${SUPABASE_URL}/rest/v1/${endpoint}`;
     const headers = {
       'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Authorization': `Bearer ${(typeof localStorage !== 'undefined' && localStorage.getItem('access_token')) || SUPABASE_ANON_KEY}`,
+      'Accept': 'application/json',
       'Content-Type': 'application/json',
       'Prefer': 'return=representation',
       ...(options.headers || {})
@@ -112,24 +114,51 @@
     // Normalize status
     const statusPesanan = orderPayload.status_pesanan || orderPayload.status || 'menunggu_pembayaran';
 
-    // Extract customer_id from logged-in user session if not explicitly provided
+    // Extract customer identity from logged-in user session if not explicitly provided
     let finalCustomerId = orderPayload.customer_id || null;
-    if (!finalCustomerId) {
-      try {
-        const rawUser = sessionStorage.getItem('shift_logged_in_user') || localStorage.getItem('shift_logged_in_user') || sessionStorage.getItem('shift_user') || localStorage.getItem('shift_user');
-        if (rawUser) {
-          const u = JSON.parse(rawUser);
-          finalCustomerId = u.id || u.user_id || u.customer_id || null;
-        }
-      } catch(e){}
-    }
+    let finalCustomerName = orderPayload.customer_name || orderPayload.customerName || null;
+    let finalCustomerPhone = orderPayload.customer_phone || orderPayload.customerPhone || null;
+    try {
+      const rawUser = sessionStorage.getItem('shift_logged_in_user') || localStorage.getItem('shift_logged_in_user') || sessionStorage.getItem('shift_user') || localStorage.getItem('shift_user');
+      if (rawUser) {
+        const u = JSON.parse(rawUser);
+        if (!finalCustomerId) finalCustomerId = u.id || u.user_id || u.customer_id || null;
+        if (!finalCustomerName) finalCustomerName = u.nama_lengkap || u.name || null;
+        if (!finalCustomerPhone) finalCustomerPhone = u.nomor_hp || u.phone || null;
+      }
+    } catch(e){}
 
-    // Target database row matching Supabase 'orders' schema
+    // // WEEK 13 - SPLIT MITRA PORTAL: simpan detail lengkap pesanan pelanggan ke database Laravel
+    const pickupAddr = orderPayload.pickup_address || orderPayload.pickupAddress || orderPayload.address || '';
+    const dropoffAddr = kategori === 'moving'
+      ? (orderPayload.dropoff_address || orderPayload.dropoffAddress || '')
+      : '';
+    const scheduleStr = orderPayload.schedule
+      || [orderPayload.pickupDate || orderPayload.cleanDate || '', orderPayload.pickupTime || orderPayload.cleanTime || ''].filter(Boolean).join(', ');
+
     const orderRow = {
       nomor_tiket: nomorTiket,
       customer_id: finalCustomerId,
+      customer_name: finalCustomerName || 'Pelanggan SHIFT',
+      customer_phone: finalCustomerPhone || '0812-3456-7890',
       mitra_id: orderPayload.mitra_id || null,
+      mitra_name: orderPayload.mitra_name || orderPayload.mitraName || orderPayload.cleaner || '',
       kategori_layanan: kategori,
+      service_name: orderPayload.service_name || orderPayload.serviceName || (kategori === 'cleaning' ? 'Deep Clean & Sanitasi Hunian' : 'Pindahan Barang Kos / Apartemen'),
+      pickup_address: pickupAddr,
+      dropoff_address: dropoffAddr,
+      floor_info: orderPayload.floor_info || '',
+      room_info: orderPayload.room_info || '',
+      pickupFloor: orderPayload.pickupFloor ?? null,
+      pickupFacility: orderPayload.pickupFacility ?? null,
+      dropoffFloor: orderPayload.dropoffFloor ?? null,
+      dropoffFacility: orderPayload.dropoffFacility ?? null,
+      package_label: orderPayload.package_label || orderPayload.packageLabel || orderPayload.paket_layanan || '',
+      stain_level: orderPayload.stain_level || orderPayload.stainLevel || orderPayload.tingkat_kerak || '',
+      addons: orderPayload.addons || orderPayload.addonsList || [],
+      vehicle_name: orderPayload.vehicle_name || orderPayload.vehicleName || '',
+      schedule: scheduleStr,
+      notes: orderPayload.notes || '',
       total_biaya: totalBiaya,
       metode_pembayaran: metode,
       status_pesanan: statusPesanan,
@@ -663,7 +692,8 @@
         method: 'POST',
         headers: {
           'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Authorization': `Bearer ${(typeof localStorage !== 'undefined' && localStorage.getItem('access_token')) || SUPABASE_ANON_KEY}`,
+      'Accept': 'application/json',
           'Content-Type': contentType,
           'x-upsert': 'true'
         },

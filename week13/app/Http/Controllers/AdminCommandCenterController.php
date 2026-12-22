@@ -12,6 +12,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MitraApplication;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminCommandCenterController extends Controller
 {
@@ -140,13 +141,78 @@ class AdminCommandCenterController extends Controller
         ];
     }
 
+    /**
+     * // WEEK 13 - SPLIT MITRA PORTAL
+     * Baca pesanan nyata pelanggan dari tabel `shift_records` (koleksi `orders`) untuk Panel Admin.
+     */
+    private function dbOrders(): array
+    {
+        $records = DB::table('shift_records')
+            ->where('collection', 'orders')
+            ->orderByDesc('id')
+            ->get();
+
+        $mapped = [];
+        foreach ($records as $rec) {
+            $row = json_decode($rec->data, true);
+            if (!is_array($row)) {
+                continue;
+            }
+            $rawCat = strtolower((string) ($row['kategori_layanan'] ?? $row['type'] ?? 'moving'));
+            $isClean = str_contains($rawCat, 'clean') || str_contains($rawCat, 'bersih');
+            $pickup = trim((string) ($row['pickup_address'] ?? $row['pickupAddress'] ?? $row['address'] ?? 'Lokasi belum diisi'));
+            $dropoff = trim((string) ($row['dropoff_address'] ?? $row['dropoffAddress'] ?? ''));
+            $routeText = $isClean ? $pickup : ($pickup . ($dropoff !== '' ? ' → ' . $dropoff : ''));
+
+            $rawSt = strtolower((string) ($row['status_pesanan'] ?? $row['status'] ?? 'diproses'));
+            $statusLabel = match ($rawSt) {
+                'selesai', 'completed'               => 'Selesai',
+                'sedang_dikerjakan', 'dikerjakan'    => 'Dikerjakan',
+                'menuju_lokasi', 'otw'               => 'OTW',
+                default                              => 'Menunggu',
+            };
+
+            $ticket = (string) ($row['nomor_tiket'] ?? ('#SHF-' . $rec->id));
+            if ($ticket !== '' && !str_starts_with($ticket, '#')) {
+                $ticket = '#' . $ticket;
+            }
+
+            $scheduleVal = trim((string) ($row['schedule'] ?? ''));
+            if ($scheduleVal === '') {
+                $dPart = trim((string) ($row['pickupDate'] ?? $row['cleanDate'] ?? ''));
+                $tPart = trim((string) ($row['pickupTime'] ?? $row['cleanTime'] ?? ''));
+                $scheduleVal = trim($dPart . ($tPart !== '' ? ', ' . $tPart : ''));
+            }
+
+            $mapped[] = [
+                'id'       => (int) $rec->id,
+                'source'   => 'db',
+                'ticket'   => $ticket,
+                'customer' => (string) ($row['customer_name'] ?? 'Pelanggan SHIFT'),
+                'phone'    => (string) ($row['customer_phone'] ?? '-'),
+                'service'  => (string) ($row['service_name'] ?? ($isClean ? 'Jasa Deep Cleaning & Sanitasi' : 'Jasa Pindahan Kos & Rumah')),
+                'route'    => $routeText,
+                'schedule' => $scheduleVal !== '' ? $scheduleVal : 'Hari Ini',
+                'total'    => 'Rp ' . number_format((int) ($row['total_biaya'] ?? 0), 0, ',', '.'),
+                'mitra'    => (string) (($row['mitra_name'] ?? '') ?: 'Belum Ditugaskan'),
+                'status'   => $statusLabel,
+            ];
+        }
+
+        return $mapped;
+    }
+
     public function orders()
     {
         if (!session('shift_admin_logged_in')) {
             return redirect()->route('login');
         }
 
-        $orders = session('shift_admin_orders', $this->defaultOrders());
+        // Gabungkan pesanan nyata dari database (paling atas) + data pesanan operasional
+        $realOrders = $this->dbOrders();
+        $orders = count($realOrders) > 0
+            ? $realOrders
+            : session('shift_admin_orders', $this->defaultOrders());
         $approvedMitras = MitraApplication::where('status', 'disetujui')->orderBy('nama_lengkap')->get();
 
         return view('admin.orders', [
@@ -161,13 +227,49 @@ class AdminCommandCenterController extends Controller
             return redirect()->route('login');
         }
 
+        $newMitra  = (string) $request->input('mitra', 'Belum Ditugaskan');
+        $newStatus = (string) $request->input('status', 'Menunggu');
+
+        // Jika ID ada di shift_records (pesanan pelanggan nyata), perbarui langsung di database!
+        $rec = DB::table('shift_records')
+            ->where('id', $id)
+            ->where('collection', 'orders')
+            ->first();
+
+        if ($rec) {
+            $row = json_decode($rec->data, true) ?: [];
+            $dbStatus = match ($newStatus) {
+                'OTW'        => 'menuju_lokasi',
+                'Dikerjakan' => 'sedang_dikerjakan',
+                'Selesai'    => 'selesai',
+                default      => 'diproses',
+            };
+            $row['mitra_name']     = $newMitra === 'Belum Ditugaskan' ? '' : $newMitra;
+            $row['mitraName']      = $row['mitra_name'];
+            $row['status_pesanan'] = $dbStatus;
+            $row['status']         = $newStatus;
+            $row['updated_at']     = now()->toIso8601String();
+            if ($dbStatus === 'selesai' && empty($row['completed_at'])) {
+                $row['completed_at'] = now()->toIso8601String();
+            }
+
+            DB::table('shift_records')->where('id', $rec->id)->update([
+                'data'       => json_encode($row),
+                'updated_at' => now(),
+            ]);
+
+            $ticket = (string) ($row['nomor_tiket'] ?? ('#SHF-' . $id));
+            return redirect()->route('admin.orders.index')
+                ->with('success', "Pesanan {$ticket} berhasil disinkronkan (Mitra: {$newMitra}, Status: {$newStatus}).");
+        }
+
         $orders = session('shift_admin_orders', $this->defaultOrders());
         $updatedTicket = '';
 
         foreach ($orders as &$ord) {
             if ((int) $ord['id'] === $id) {
-                $ord['mitra']  = (string) $request->input('mitra', $ord['mitra']);
-                $ord['status'] = (string) $request->input('status', $ord['status']);
+                $ord['mitra']  = $newMitra;
+                $ord['status'] = $newStatus;
                 $updatedTicket = $ord['ticket'];
                 break;
             }
@@ -175,7 +277,7 @@ class AdminCommandCenterController extends Controller
         session(['shift_admin_orders' => $orders]);
 
         return redirect()->route('admin.orders.index')
-            ->with('success', "Pesanan {$updatedTicket} berhasil diperbarui (Mitra: {$request->input('mitra')}, Status: {$request->input('status')}).");
+            ->with('success', "Pesanan {$updatedTicket} berhasil diperbarui (Mitra: {$newMitra}, Status: {$newStatus}).");
     }
 
     public function staff()

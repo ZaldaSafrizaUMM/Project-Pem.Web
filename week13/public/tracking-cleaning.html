@@ -656,8 +656,20 @@
                 </div>
               </div>
 
+              <!-- Ajakan Beri Ulasan (jika sudah konfirmasi selesai tapi belum mengulas) -->
+              <div id="pendingReviewPrompt" class="hidden bg-surface-container-low/70 p-space-md rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-slate-100">
+                <div>
+                  <p class="font-label-md text-label-md font-bold text-on-surface">Bagaimana pelayanan tim kami?</p>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant">Beri rating &amp; ulasan untuk membantu tim menjaga kualitas layanan.</p>
+                </div>
+                <button type="button" onclick="openRatingModal()" class="shrink-0 px-4 py-2.5 rounded-full bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container font-label-md text-label-md font-bold shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                  <span class="material-symbols-outlined text-[18px]">star</span>
+                  <span>Beri Ulasan</span>
+                </button>
+              </div>
+
               <!-- Hasil Ulasan yang Sudah Diberikan -->
-              <div id="submittedReviewSummary" class="bg-surface-container-low/70 p-space-md rounded-xl flex flex-col gap-2 border border-slate-100">
+              <div id="submittedReviewSummary" class="hidden bg-surface-container-low/70 p-space-md rounded-xl flex flex-col gap-2 border border-slate-100">
                 <div class="flex items-center justify-between flex-wrap gap-1">
                   <span class="font-label-sm text-label-sm font-bold text-on-surface-variant uppercase tracking-wider">Ulasan Anda untuk Kru</span>
                   <div id="summaryStarDisplay" class="flex items-center text-secondary font-bold text-label-md">

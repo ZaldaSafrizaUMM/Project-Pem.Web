@@ -31,7 +31,7 @@
             'email'        => $authUser['email'] ?? '',
             'phone'        => $authUser['phone'] ?? '0812-3456-7890',
             'nomor_hp'     => $authUser['phone'] ?? '0812-3456-7890',
-            'role'         => $roleVal === 'mitra' ? 'mitra_driver' : $roleVal,
+            'role'         => $roleVal === 'mitra' ? \App\Http\Controllers\MitraPortalController::normalizeMitraRole($authUser) : $roleVal,
             'laravel_role' => $roleVal,
             'isLoggedIn'   => true,
         ];
@@ -82,7 +82,7 @@
           email: laravelUser.email,
           phone: laravelUser.phone,
           role: laravelUser.role,
-          isMitra: laravelUser.laravel_role === 'mitra',
+          isMitra: String(laravelUser.laravel_role || '').indexOf('mitra') === 0,
           isLoggedIn: true
         });
         localStorage.setItem('shift_app_state_v2', JSON.stringify(st));

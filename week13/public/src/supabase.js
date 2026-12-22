@@ -11,8 +11,9 @@ import { createClient } from '@supabase/supabase-js';
 // WEEK 4 - TASK 01: Connect to API (Fetch API & Parsing JSON)
 // Menghubungkan aplikasi SHIFT ke endpoint REST API & mem-parsing data JSON
 // =========================================================================
-const SUPABASE_URL = 'https://ihyramlohtmngbuzmvgs.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloeXJhbWxvaHRtbmdidXptdmdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwNjQxNTgsImV4cCI6MjEwNjY0MDE1OH0.DgTvZ555kpoRVXegx-MYJN8tzDyLs3w8TKYO61MtQFQ';
+// WEEK 13 - SWEEP: sumber data kini endpoint aplikasi sendiri (bukan layanan cloud lama)
+const SUPABASE_URL = (typeof window !== 'undefined' ? window.location.origin : '') + '/shift-api';
+const SUPABASE_ANON_KEY = 'shift-local';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 export default supabase;

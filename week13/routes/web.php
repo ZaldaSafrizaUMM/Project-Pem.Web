@@ -11,8 +11,11 @@
 
 use App\Http\Controllers\AdminCommandCenterController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\MitraController;
+use App\Http\Controllers\MitraPortalController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\ShiftDataController;
 use Illuminate\Support\Facades\Route;
 
 // =========================================================================
@@ -108,3 +111,32 @@ Route::post('/admin/finance/promo', [AdminCommandCenterController::class, 'store
 
 Route::get('/admin/feedback', [AdminCommandCenterController::class, 'feedback'])->name('admin.feedback.index');
 Route::post('/admin/feedback/{id}/resolve', [AdminCommandCenterController::class, 'resolveComplaint'])->name('admin.feedback.resolve');
+
+// =========================================================================
+// 7. PORTAL PEKERJA / MITRA LAPANGAN ('/mitra/portal') � MitraPortalController
+// // WEEK 13 - SPLIT MITRA PORTAL: pemisahan halaman Mitra Pindahan (/mitra/pindahan) & Bersih-Bersih (/mitra/bersih)
+// =========================================================================
+Route::get('/mitra/portal', [MitraPortalController::class, 'redirectPortal'])->name('mitra.portal');
+Route::get('/mitra/pindahan', [MitraPortalController::class, 'pindahan'])->name('mitra.pindahan');
+Route::get('/mitra/bersih', [MitraPortalController::class, 'bersih'])->name('mitra.bersih');
+Route::get('/mitra/{segment}/data', [MitraPortalController::class, 'data'])
+    ->whereIn('segment', ['pindahan', 'bersih'])
+    ->name('mitra.portal.data');
+Route::post('/mitra/{segment}/online', [MitraPortalController::class, 'toggleOnline'])
+    ->whereIn('segment', ['pindahan', 'bersih'])
+    ->name('mitra.portal.online');
+Route::post('/mitra/{segment}/tasks/{id}/advance', [MitraPortalController::class, 'advance'])
+    ->whereIn('segment', ['pindahan', 'bersih'])
+    ->whereNumber('id')
+    ->name('mitra.portal.advance');
+
+// Riwayat pesanan pelanggan (JSON) — dipakai halaman Riwayat Pesanan & Bantuan
+Route::get('/orders/mine', [CustomerOrderController::class, 'index'])->name('orders.mine');
+
+// =========================================================================
+// 8. DATA APLIKASI (pesanan, profil, ulasan, dokumen) — ShiftDataController
+// // WEEK 13 - SWEEP: pengganti Supabase Cloud; dilindungi sesi login / Bearer token
+// =========================================================================
+Route::match(['get', 'post', 'patch', 'put', 'delete'], '/shift-api/rest/v1/{table}', [ShiftDataController::class, 'rest'])->name('shift.data.rest');
+Route::post('/shift-api/storage/v1/object/{bucket}/{path}', [ShiftDataController::class, 'upload'])->where('path', '.*')->name('shift.data.upload');
+Route::get('/shift-api/storage/v1/object/public/{bucket}/{path}', [ShiftDataController::class, 'download'])->where('path', '.*')->name('shift.data.download');
